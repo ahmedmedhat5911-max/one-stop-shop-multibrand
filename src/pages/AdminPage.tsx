@@ -12,7 +12,7 @@ import { supabase } from '@/lib/supabase';
 import type { Brand } from '@/lib/types';
 import UserManagementPanel from '@/components/admin/UserManagementPanel';
 
-type Tab = 'brands' | 'catalog' | 'bookings' | 'identity' | 'users' | 'approvals';
+type Tab = 'brands' | 'catalog' | 'bookings' | 'reports' | 'identity' | 'users' | 'approvals';
 
 type CategoryRow = {
   id: string;
@@ -86,6 +86,7 @@ export default function AdminPage() {
   const [categories, setCategories] = useState<CategoryRow[]>([]);
   const [services, setServices] = useState<ServiceRow[]>([]);
   const [bookings, setBookings] = useState<BookingRow[]>([]);
+  const [reportSummary, setReportSummary] = useState<Record<string, number> | null>(null);
   const [changeRequests, setChangeRequests] = useState<ChangeRequestRow[]>([]);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -359,6 +360,7 @@ export default function AdminPage() {
       setCategories([]);
       setServices([]);
       setBookings([]);
+      setReportSummary(null);
       return;
     }
 
@@ -397,6 +399,14 @@ export default function AdminPage() {
     setServices((serviceRes.data ?? []) as ServiceRow[]);
     setBookings((bookingRes.data ?? []) as BookingRow[]);
 
+    if (isPlatformAdmin || brandAccess[brandId]?.['reports.view'] === true) {
+      const reportResult = await supabase.rpc('get_brand_report_summary', { target_brand: brandId });
+      if (reportResult.error) setError(reportResult.error.message);
+      setReportSummary((reportResult.data ?? null) as Record<string, number> | null);
+    } else {
+      setReportSummary(null);
+    }
+
     setEditForm({
       name: selectedBrand?.name ?? '',
       industry: selectedBrand?.industry ?? '',
@@ -411,7 +421,7 @@ export default function AdminPage() {
       instagram: selectedBrand?.social_links?.instagram ?? '',
       tiktok: selectedBrand?.social_links?.tiktok ?? '',
     });
-  }, [selectedBrand]);
+  }, [selectedBrand, isPlatformAdmin, brandAccess]);
 
   useEffect(() => {
     void loadBrandData(selectedBrandId);
@@ -960,6 +970,7 @@ export default function AdminPage() {
     ...(can('brand.view') ? [{ id: 'brands' as Tab, label: 'البراندات', icon: Store }] : []),
     ...(can('catalog.view') ? [{ id: 'catalog' as Tab, label: 'الأقسام والخدمات', icon: Layers3 }] : []),
     ...(can('bookings.view') ? [{ id: 'bookings' as Tab, label: 'الحجوزات', icon: CalendarDays }] : []),
+    ...(can('reports.view') ? [{ id: 'reports' as Tab, label: 'التقارير', icon: CalendarDays }] : []),
     ...(can('brand.settings') ? [{ id: 'identity' as Tab, label: 'الهوية والتصميم', icon: Palette }] : []),
     ...(isPlatformAdmin || can('team.manage') ? [{ id: 'users' as Tab, label: 'إدارة المستخدمين', icon: Users }] : []),
     ...(isPlatformAdmin
@@ -1399,6 +1410,31 @@ export default function AdminPage() {
                     لا توجد حجوزات لهذا البراند حتى الآن.
                   </p>
                 )}
+              </section>
+            )}
+
+            {activeTab === 'reports' && reportSummary && (
+              <section className={`${panelClass} p-5 sm:p-6`}>
+                <div className="mb-5">
+                  <h2 className="text-xl font-black">تقارير البراند</h2>
+                  <p className="mt-1 text-sm text-stone-500">ملخص إحصائي لا يعرض بيانات العملاء أو تفاصيل حجوزاتهم.</p>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                  {[
+                    ['إجمالي الحجوزات', reportSummary.bookings_total ?? 0],
+                    ['قيد المراجعة', reportSummary.bookings_pending ?? 0],
+                    ['حجوزات مؤكدة', reportSummary.bookings_confirmed ?? 0],
+                    ['حجوزات مكتملة', reportSummary.bookings_completed ?? 0],
+                    ['حجوزات ملغاة', reportSummary.bookings_cancelled ?? 0],
+                    ['الأقسام', reportSummary.categories_total ?? 0],
+                    ['الخدمات', reportSummary.services_total ?? 0],
+                  ].map(([label, value]) => (
+                    <div key={String(label)} className="rounded-xl border border-stone-200 bg-stone-50 p-4">
+                      <p className="text-sm text-stone-500">{label}</p>
+                      <p className="mt-2 text-2xl font-black">{Number(value).toLocaleString('ar-EG')}</p>
+                    </div>
+                  ))}
+                </div>
               </section>
             )}
 
