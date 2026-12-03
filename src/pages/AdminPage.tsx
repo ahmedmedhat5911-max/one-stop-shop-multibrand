@@ -5,8 +5,8 @@ import type { Session } from '@supabase/supabase-js';
 import type { LucideIcon } from 'lucide-react';
 import {
   ArrowRight, Building2, CalendarDays, Check, CircleAlert,
-  ExternalLink, Layers3, LogOut, Palette, Plus, RefreshCw, Save, ShieldCheck,
-  Sparkles, Store, X
+  ExternalLink, Eye, EyeOff, ImagePlus, Layers3, LogOut, Palette, Plus,
+  RefreshCw, Save, ShieldCheck, Sparkles, Store, Trash2, X
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import type { Brand } from '@/lib/types';
@@ -20,7 +20,9 @@ type CategoryRow = {
   name_ar: string;
   tagline_ar: string;
   description_ar: string;
+  image_url: string | null;
   sort_order: number;
+  is_active: boolean;
 };
 
 type ServiceRow = {
@@ -30,6 +32,10 @@ type ServiceRow = {
   name_ar: string;
   description_ar: string;
   price_from: number;
+  price_before: number | null;
+  sale_price: number | null;
+  image_urls: string[];
+  is_active: boolean;
   duration_minutes: number | null;
   is_package: boolean;
 };
@@ -86,6 +92,8 @@ export default function AdminPage() {
   const [showBrandForm, setShowBrandForm] = useState(false);
   const [showCategoryForm, setShowCategoryForm] = useState(false);
   const [showServiceForm, setShowServiceForm] = useState(false);
+  const [categoryEditor, setCategoryEditor] = useState<CategoryRow | null>(null);
+  const [serviceEditor, setServiceEditor] = useState<ServiceRow | null>(null);
 
   const [brandForm, setBrandForm] = useState({
     name: '',
@@ -349,7 +357,7 @@ export default function AdminPage() {
       supabase
         .from('categories')
         .select(
-          'id,brand_id,slug,name_ar,tagline_ar,description_ar,sort_order'
+          'id,brand_id,slug,name_ar,tagline_ar,description_ar,image_url,sort_order,is_active'
         )
         .eq('brand_id', brandId)
         .order('sort_order'),
@@ -357,7 +365,7 @@ export default function AdminPage() {
       supabase
         .from('services')
         .select(
-          'id,brand_id,category_id,name_ar,description_ar,price_from,duration_minutes,is_package'
+          'id,brand_id,category_id,name_ar,description_ar,price_from,price_before,sale_price,image_urls,is_active,duration_minutes,is_package'
         )
         .eq('brand_id', brandId)
         .order('name_ar'),
@@ -678,6 +686,8 @@ export default function AdminPage() {
       is_package: serviceForm.is_package,
       sort_order: services.length + 1,
       item_type: 'service',
+      price_before: null,
+      sale_price: null,
       image_urls: [],
       is_active: true,
       track_inventory: false,
@@ -727,6 +737,108 @@ export default function AdminPage() {
     }
   };
 
+
+  const uploadBrandImage = async (file: File, folder: 'categories' | 'services') => {
+    if (!selectedBrand) throw new Error('اختر براند أولاً.');
+    const safeName = file.name.toLowerCase().replace(/[^a-z0-9.-]+/g, '-');
+    const filePath = `${selectedBrand.id}/${folder}/${Date.now()}-${crypto.randomUUID()}-${safeName}`;
+    const { error: uploadError } = await supabase.storage
+      .from('brand-assets')
+      .upload(filePath, file, { upsert: false, contentType: file.type });
+    if (uploadError) throw uploadError;
+    const { data } = supabase.storage.from('brand-assets').getPublicUrl(filePath);
+    return data.publicUrl;
+  };
+
+  const saveCategoryEditor = async () => {
+    if (!selectedBrand || !categoryEditor) return;
+    setBusy(true); setError(''); setMessage('');
+    const payload = {
+      name_ar: categoryEditor.name_ar.trim(),
+      slug: categoryEditor.slug.trim(),
+      tagline_ar: categoryEditor.tagline_ar.trim(),
+      description_ar: categoryEditor.description_ar.trim(),
+      image_url: categoryEditor.image_url || null,
+      sort_order: Number(categoryEditor.sort_order) || 0,
+      is_active: categoryEditor.is_active,
+    };
+    try {
+      if (isPlatformAdmin) {
+        const { error: updateError } = await supabase.from('categories').update(payload).eq('id', categoryEditor.id).eq('brand_id', selectedBrand.id);
+        if (updateError) throw updateError;
+        setMessage('تم حفظ تعديلات القسم.');
+        await loadBrandData(selectedBrand.id);
+      } else {
+        await submitChangeRequest({ brandId: selectedBrand.id, targetTable: 'categories', targetId: categoryEditor.id, action: 'update', payload });
+        setMessage('تم إرسال طلب تعديل القسم لمدير المنصة.');
+      }
+      setCategoryEditor(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'تعذر حفظ القسم.');
+    } finally { setBusy(false); }
+  };
+
+  const saveServiceEditor = async () => {
+    if (!selectedBrand || !serviceEditor) return;
+    const basePrice = Number(serviceEditor.price_from);
+    const beforePrice = serviceEditor.price_before === null ? null : Number(serviceEditor.price_before);
+    const salePrice = serviceEditor.sale_price === null ? null : Number(serviceEditor.sale_price);
+    if (!serviceEditor.name_ar.trim() || !Number.isFinite(basePrice) || basePrice < 0) {
+      setError('راجع اسم الخدمة والسعر الأساسي.'); return;
+    }
+    if (beforePrice !== null && (!Number.isFinite(beforePrice) || beforePrice < 0)) {
+      setError('السعر قبل الخصم غير صحيح.'); return;
+    }
+    if (salePrice !== null && (!Number.isFinite(salePrice) || salePrice < 0)) {
+      setError('السعر بعد الخصم غير صحيح.'); return;
+    }
+    setBusy(true); setError(''); setMessage('');
+    const payload = {
+      category_id: serviceEditor.category_id,
+      name_ar: serviceEditor.name_ar.trim(),
+      description_ar: serviceEditor.description_ar.trim(),
+      price_from: salePrice ?? basePrice,
+      price_before: beforePrice,
+      sale_price: salePrice,
+      duration_minutes: serviceEditor.duration_minutes === null ? null : Number(serviceEditor.duration_minutes),
+      is_package: serviceEditor.is_package,
+      image_urls: serviceEditor.image_urls,
+      is_active: serviceEditor.is_active,
+    };
+    try {
+      if (isPlatformAdmin) {
+        const { error: updateError } = await supabase.from('services').update(payload).eq('id', serviceEditor.id).eq('brand_id', selectedBrand.id);
+        if (updateError) throw updateError;
+        setMessage('تم حفظ تعديلات الخدمة.');
+        await loadBrandData(selectedBrand.id);
+      } else {
+        await submitChangeRequest({ brandId: selectedBrand.id, targetTable: 'services', targetId: serviceEditor.id, action: 'update', payload });
+        setMessage('تم إرسال طلب تعديل الخدمة لمدير المنصة.');
+      }
+      setServiceEditor(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'تعذر حفظ الخدمة.');
+    } finally { setBusy(false); }
+  };
+
+  const archiveCatalogItem = async (kind: 'categories' | 'services', id: string, name: string) => {
+    if (!selectedBrand) return;
+    if (!window.confirm(`هل تريد إخفاء "${name}" من الموقع؟ يمكنك إعادته لاحقاً من التعديل.`)) return;
+    setBusy(true); setError(''); setMessage('');
+    try {
+      if (isPlatformAdmin) {
+        const { error: archiveError } = await supabase.from(kind).update({ is_active: false, archived_at: new Date().toISOString() }).eq('id', id).eq('brand_id', selectedBrand.id);
+        if (archiveError) throw archiveError;
+        setMessage('تم إخفاء العنصر من الموقع.');
+        await loadBrandData(selectedBrand.id);
+      } else {
+        await submitChangeRequest({ brandId: selectedBrand.id, targetTable: kind, targetId: id, action: 'archive', payload: {} });
+        setMessage('تم إرسال طلب إخفاء العنصر لمدير المنصة.');
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'تعذر إخفاء العنصر.');
+    } finally { setBusy(false); }
+  };
 
   const updateBookingStatus = async (id: string, status: string) => {
     const { error: updateError } = await supabase
@@ -1147,55 +1259,49 @@ export default function AdminPage() {
 
                 <div className="space-y-4">
                   {categories.map((cat) => (
-                    <div
-                      key={cat.id}
-                      className="rounded-xl border border-stone-200 p-4"
-                    >
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div>
-                          <h3 className="font-bold">{cat.name_ar}</h3>
-                          <p className="mt-1 text-xs text-stone-500">
-                            {cat.tagline_ar} •{' '}
-                            {
-                              services.filter(
-                                (s) => s.category_id === cat.id
-                              ).length
-                            }{' '}
-                            خدمة
-                          </p>
+                    <div key={cat.id} className={`rounded-xl border p-4 ${cat.is_active ? 'border-stone-200' : 'border-amber-200 bg-amber-50/50'}`}>
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="flex min-w-0 items-center gap-3">
+                          <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-stone-100">
+                            {cat.image_url ? <img src={cat.image_url} alt={cat.name_ar} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-stone-400"><ImagePlus size={22} /></div>}
+                          </div>
+                          <div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <h3 className="font-bold">{cat.name_ar}</h3>
+                              <span className={`rounded-full px-2 py-1 text-[10px] font-bold ${cat.is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-100 text-amber-800'}`}>{cat.is_active ? 'ظاهر بالموقع' : 'مخفي'}</span>
+                            </div>
+                            <p className="mt-1 text-xs text-stone-500">{cat.tagline_ar} • {services.filter((item) => item.category_id === cat.id).length} خدمة</p>
+                            <p className="mt-1 text-[11px] text-stone-400">{cat.slug}</p>
+                          </div>
                         </div>
-
-                        <span className="rounded-lg bg-stone-100 px-2 py-1 text-[10px] text-stone-500">
-                          {cat.slug}
-                        </span>
+                        <div className="flex flex-wrap gap-2">
+                          <button type="button" onClick={() => setCategoryEditor({ ...cat })} className="rounded-lg border border-stone-200 px-3 py-2 text-xs font-bold">تعديل القسم</button>
+                          <button type="button" onClick={() => void archiveCatalogItem('categories', cat.id, cat.name_ar)} className="rounded-lg border border-red-200 px-3 py-2 text-xs font-bold text-red-700"><Trash2 size={13} className="ml-1 inline" /> إخفاء</button>
+                        </div>
                       </div>
-
-                      {services.filter(
-                        (s) => s.category_id === cat.id
-                      ).length > 0 && (
-                        <div className="mt-3 divide-y divide-stone-100">
-                          {services
-                            .filter((s) => s.category_id === cat.id)
-                            .map((service) => (
-                              <div
-                                key={service.id}
-                                className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"
-                              >
-                                <span>
-                                  {service.name_ar}
-                                  {service.is_package ? ' · باقة' : ''}
-                                </span>
-
-                                <span className="font-bold text-amber-700">
-                                  {Number(
-                                    service.price_from
-                                  ).toLocaleString('ar-EG')}{' '}
-                                  ج.م
-                                </span>
+                      <div className="mt-3 divide-y divide-stone-100">
+                        {services.filter((item) => item.category_id === cat.id).map((service) => (
+                          <div key={service.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                            <div className="flex min-w-0 items-center gap-3">
+                              {service.image_urls?.[0] ? <img src={service.image_urls[0]} alt="" className="h-12 w-12 rounded-lg object-cover" /> : <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-stone-100 text-stone-400"><ImagePlus size={18} /></div>}
+                              <div>
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="font-semibold">{service.name_ar}{service.is_package ? ' · باقة' : ''}</span>
+                                  {!service.is_active && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] text-amber-800">مخفي</span>}
+                                </div>
+                                <div className="mt-1 text-xs text-stone-500">
+                                  {service.price_before && service.sale_price ? <><span className="ml-2 line-through">{Number(service.price_before).toLocaleString('ar-EG')} ج.م</span><strong className="text-amber-700">{Number(service.sale_price).toLocaleString('ar-EG')} ج.م</strong></> : <strong className="text-amber-700">{Number(service.price_from).toLocaleString('ar-EG')} ج.م</strong>}
+                                </div>
                               </div>
-                            ))}
-                        </div>
-                      )}
+                            </div>
+                            <div className="flex gap-2">
+                              <button type="button" onClick={() => setServiceEditor({ ...service, image_urls: service.image_urls ?? [] })} className="rounded-lg border border-stone-200 px-3 py-2 text-xs font-bold">تعديل</button>
+                              <button type="button" onClick={() => void archiveCatalogItem('services', service.id, service.name_ar)} className="rounded-lg border border-red-200 px-3 py-2 text-xs font-bold text-red-700"><Trash2 size={13} className="ml-1 inline" /> إخفاء</button>
+                            </div>
+                          </div>
+                        ))}
+                        {services.every((item) => item.category_id !== cat.id) && <p className="py-3 text-xs text-stone-400">لا توجد خدمات في هذا القسم بعد.</p>}
+                      </div>
                     </div>
                   ))}
 
@@ -1894,6 +2000,47 @@ export default function AdminPage() {
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {categoryEditor && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/60 p-4">
+          <div className="my-6 w-full max-w-xl rounded-3xl bg-white p-6 shadow-2xl">
+            <div className="mb-5 flex items-center justify-between"><h2 className="text-xl font-black">تعديل القسم</h2><button type="button" onClick={() => setCategoryEditor(null)}><X /></button></div>
+            <div className="grid gap-3">
+              <input className={inputClass} placeholder="اسم القسم" value={categoryEditor.name_ar} onChange={(e) => setCategoryEditor({ ...categoryEditor, name_ar: e.target.value })} />
+              <input className={inputClass} dir="ltr" placeholder="الرابط المختصر" value={categoryEditor.slug} onChange={(e) => setCategoryEditor({ ...categoryEditor, slug: e.target.value })} />
+              <input className={inputClass} placeholder="عبارة تعريفية" value={categoryEditor.tagline_ar} onChange={(e) => setCategoryEditor({ ...categoryEditor, tagline_ar: e.target.value })} />
+              <textarea className={`${inputClass} min-h-24`} placeholder="وصف القسم" value={categoryEditor.description_ar} onChange={(e) => setCategoryEditor({ ...categoryEditor, description_ar: e.target.value })} />
+              <label className="text-sm font-bold">صورة القسم<input className="mt-2 block w-full text-sm" type="file" accept="image/*" onChange={async (e) => { const file = e.target.files?.[0]; if (!file) return; setBusy(true); try { const url = await uploadBrandImage(file, 'categories'); setCategoryEditor((current) => current ? { ...current, image_url: url } : current); } catch (err) { setError(err instanceof Error ? err.message : 'تعذر رفع الصورة.'); } finally { setBusy(false); } }} /></label>
+              {categoryEditor.image_url && <img src={categoryEditor.image_url} alt="معاينة القسم" className="h-32 w-full rounded-xl object-cover" />}
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={categoryEditor.is_active} onChange={(e) => setCategoryEditor({ ...categoryEditor, is_active: e.target.checked })} /> القسم ظاهر على الموقع</label>
+              <label className="text-sm">ترتيب القسم<input type="number" className={`${inputClass} mt-1`} value={categoryEditor.sort_order} onChange={(e) => setCategoryEditor({ ...categoryEditor, sort_order: Number(e.target.value) })} /></label>
+            </div>
+            <div className="mt-5 flex gap-2"><button type="button" disabled={busy} onClick={() => void saveCategoryEditor()} className="flex-1 rounded-xl bg-[#241820] px-4 py-3 font-bold text-amber-200 disabled:opacity-50">{busy ? 'جارٍ الحفظ…' : 'حفظ التعديلات'}</button><button type="button" onClick={() => setCategoryEditor(null)} className="rounded-xl border px-4 py-3">إلغاء</button></div>
+          </div>
+        </div>
+      )}
+
+      {serviceEditor && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/60 p-4">
+          <div className="my-6 w-full max-w-2xl rounded-3xl bg-white p-6 shadow-2xl">
+            <div className="mb-5 flex items-center justify-between"><h2 className="text-xl font-black">تعديل الخدمة أو المنتج</h2><button type="button" onClick={() => setServiceEditor(null)}><X /></button></div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <select className={inputClass} value={serviceEditor.category_id} onChange={(e) => setServiceEditor({ ...serviceEditor, category_id: e.target.value })}>{categories.map((cat) => <option key={cat.id} value={cat.id}>{cat.name_ar}</option>)}</select>
+              <input className={inputClass} placeholder="اسم الخدمة" value={serviceEditor.name_ar} onChange={(e) => setServiceEditor({ ...serviceEditor, name_ar: e.target.value })} />
+              <textarea className={`${inputClass} min-h-20 sm:col-span-2`} placeholder="وصف الخدمة" value={serviceEditor.description_ar} onChange={(e) => setServiceEditor({ ...serviceEditor, description_ar: e.target.value })} />
+              <label className="text-sm">السعر الأساسي<input type="number" min="0" step="0.01" className={`${inputClass} mt-1`} value={serviceEditor.price_from} onChange={(e) => setServiceEditor({ ...serviceEditor, price_from: Number(e.target.value) })} /></label>
+              <label className="text-sm">السعر قبل الخصم<input type="number" min="0" step="0.01" className={`${inputClass} mt-1`} value={serviceEditor.price_before ?? ''} onChange={(e) => setServiceEditor({ ...serviceEditor, price_before: e.target.value === '' ? null : Number(e.target.value) })} /></label>
+              <label className="text-sm">السعر بعد الخصم<input type="number" min="0" step="0.01" className={`${inputClass} mt-1`} value={serviceEditor.sale_price ?? ''} onChange={(e) => setServiceEditor({ ...serviceEditor, sale_price: e.target.value === '' ? null : Number(e.target.value) })} /></label>
+              <label className="text-sm">المدة بالدقائق<input type="number" min="0" className={`${inputClass} mt-1`} value={serviceEditor.duration_minutes ?? ''} onChange={(e) => setServiceEditor({ ...serviceEditor, duration_minutes: e.target.value === '' ? null : Number(e.target.value) })} /></label>
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={serviceEditor.is_package} onChange={(e) => setServiceEditor({ ...serviceEditor, is_package: e.target.checked })} /> باقة</label>
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={serviceEditor.is_active} onChange={(e) => setServiceEditor({ ...serviceEditor, is_active: e.target.checked })} /> الخدمة ظاهرة على الموقع</label>
+              <label className="text-sm sm:col-span-2">إضافة صور للخدمة (يمكن اختيار أكثر من صورة)<input className="mt-2 block w-full text-sm" type="file" accept="image/*" multiple onChange={async (e) => { const files = Array.from(e.target.files ?? []); if (!files.length) return; setBusy(true); try { const urls: string[] = []; for (const file of files) urls.push(await uploadBrandImage(file, 'services')); setServiceEditor((current) => current ? { ...current, image_urls: [...(current.image_urls ?? []), ...urls] } : current); } catch (err) { setError(err instanceof Error ? err.message : 'تعذر رفع الصور.'); } finally { setBusy(false); e.target.value = ''; } }} /></label>
+              {serviceEditor.image_urls?.length > 0 && <div className="flex flex-wrap gap-2 sm:col-span-2">{serviceEditor.image_urls.map((url, index) => <div key={url} className="relative"><img src={url} alt={`صورة ${index + 1}`} className="h-20 w-20 rounded-lg object-cover" /><button type="button" onClick={() => setServiceEditor({ ...serviceEditor, image_urls: serviceEditor.image_urls.filter((item) => item !== url) })} className="absolute -left-1 -top-1 rounded-full bg-red-600 p-1 text-white" aria-label="حذف الصورة"><X size={12} /></button></div>)}</div>}
+            </div>
+            <div className="mt-5 flex gap-2"><button type="button" disabled={busy} onClick={() => void saveServiceEditor()} className="flex-1 rounded-xl bg-[#241820] px-4 py-3 font-bold text-amber-200 disabled:opacity-50">{busy ? 'جارٍ الحفظ أو رفع الصور…' : 'حفظ التعديلات'}</button><button type="button" onClick={() => setServiceEditor(null)} className="rounded-xl border px-4 py-3">إلغاء</button></div>
+          </div>
         </div>
       )}
 
