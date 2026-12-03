@@ -8,4 +8,13 @@ const supabaseUrl =
 const supabaseAnonKey =
   import.meta.env.VITE_SUPABASE_ANON_KEY || 'missing-public-anon-key';
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey);
+// Keep authentication only for the current browser tab.
+// Closing the tab ends the session; opening the site again requires login.
+export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+  auth: {
+    storage: window.sessionStorage,
+    persistSession: true,
+    autoRefreshToken: true,
+    detectSessionInUrl: true,
+  },
+});
