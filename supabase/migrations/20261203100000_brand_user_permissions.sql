@@ -150,3 +150,45 @@ $$;
 
 revoke all on function public.get_brand_report_summary(uuid) from public;
 grant execute on function public.get_brand_report_summary(uuid) to authenticated;
+
+-- A request cannot be approved after its submitter is suspended or loses
+-- the permission that was required to submit it.
+create or replace function public.ensure_active_requester_for_approval()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  required_permission text;
+begin
+  if old.status = 'pending' and new.status = 'approved' then
+    if new.target_table = 'brands' then
+      required_permission := 'brand.settings';
+    elsif new.target_table in ('categories', 'services', 'branches') then
+      required_permission := 'catalog.manage';
+    else
+      raise exception 'نوع الطلب غير مسموح بالموافقة عليه.';
+    end if;
+
+    if not exists (
+      select 1
+      from public.brand_members bm
+      where bm.brand_id = new.brand_id
+        and bm.user_id = new.requested_by
+        and bm.is_active = true
+        and coalesce((bm.permissions ->> required_permission)::boolean, false)
+    ) then
+      raise exception 'لا يمكن اعتماد الطلب: عضوية صاحبه موقوفة أو لم تعد لديه الصلاحية المطلوبة.';
+    end if;
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists ensure_active_requester_before_approval on public.change_requests;
+create trigger ensure_active_requester_before_approval
+before update of status on public.change_requests
+for each row
+execute function public.ensure_active_requester_for_approval();
