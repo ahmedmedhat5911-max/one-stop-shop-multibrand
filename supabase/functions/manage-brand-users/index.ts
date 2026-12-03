@@ -216,19 +216,21 @@ Deno.serve(async (req) => {
       if (membershipError) throw membershipError;
       if (!membership) return json({ error: 'المستخدم غير مرتبط بهذا البراند.' }, 403);
 
+      const emailClient = createClient(supabaseUrl, anonKey, {
+        auth: { persistSession: false, autoRefreshToken: false },
+      });
+
       if (!targetUser.email_confirmed_at) {
-        const { error: resendError } = await admin.auth.admin.resend({
-          type: 'invite',
+        // Supabase JS v2 exposes resend() on auth, not auth.admin.
+        // The supported resend type for an existing unconfirmed email is signup.
+        const { error: resendError } = await emailClient.auth.resend({
+          type: 'signup',
           email,
           options: { emailRedirectTo: redirectTo },
         });
         if (resendError) throw resendError;
-        return json({ success: true, method: 'invite' });
+        return json({ success: true, method: 'signup_confirmation' });
       }
-
-      const emailClient = createClient(supabaseUrl, anonKey, {
-        auth: { persistSession: false, autoRefreshToken: false },
-      });
       const { error: magicLinkError } = await emailClient.auth.signInWithOtp({
         email,
         options: { emailRedirectTo: redirectTo, shouldCreateUser: false },
