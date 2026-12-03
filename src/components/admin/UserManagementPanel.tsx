@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import type { FormEvent } from 'react';
 import { Mail, RefreshCw, ShieldCheck, UserPlus, Users } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import type { Brand } from '@/lib/types';
@@ -52,7 +53,7 @@ export default function UserManagementPanel({ brands }: { brands: Brand[] }) {
 
   useEffect(() => { void load(); }, [load]);
 
-  const submit = async (event: React.FormEvent) => {
+  const submit = async (event: FormEvent) => {
     event.preventDefault();
     setBusy(true); setError(''); setMessage('');
     try {
