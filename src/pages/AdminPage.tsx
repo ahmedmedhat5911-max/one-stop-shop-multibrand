@@ -526,6 +526,7 @@ export default function AdminPage() {
   const saveBrand = async (event: FormEvent) => {
     event.preventDefault();
 
+    if (!can('brand.settings')) { setError('ليس لديك صلاحية تعديل بيانات البراند.'); return; }
     if (!selectedBrand) return;
 
     setBusy(true);
@@ -591,6 +592,7 @@ export default function AdminPage() {
   const addCategory = async (event: FormEvent) => {
     event.preventDefault();
 
+    if (!can('catalog.manage')) { setError('ليس لديك صلاحية إدارة الأقسام والخدمات.'); return; }
     if (!selectedBrand) return;
 
     setBusy(true);
@@ -659,6 +661,7 @@ export default function AdminPage() {
   const addService = async (event: FormEvent) => {
     event.preventDefault();
 
+    if (!can('catalog.manage')) { setError('ليس لديك صلاحية إدارة الأقسام والخدمات.'); return; }
     if (!selectedBrand) return;
 
     if (!serviceForm.category_id) {
@@ -760,6 +763,7 @@ export default function AdminPage() {
   };
 
   const saveCategoryEditor = async () => {
+    if (!can('catalog.manage')) { setError('ليس لديك صلاحية إدارة الأقسام والخدمات.'); return; }
     if (!selectedBrand || !categoryEditor) return;
     setBusy(true); setError(''); setMessage('');
     const payload = {
@@ -788,6 +792,7 @@ export default function AdminPage() {
   };
 
   const saveServiceEditor = async () => {
+    if (!can('catalog.manage')) { setError('ليس لديك صلاحية إدارة الأقسام والخدمات.'); return; }
     if (!selectedBrand || !serviceEditor) return;
     const basePrice = Number(serviceEditor.price_from);
     const beforePrice = serviceEditor.price_before === null ? null : Number(serviceEditor.price_before);
@@ -831,6 +836,7 @@ export default function AdminPage() {
   };
 
   const archiveCatalogItem = async (kind: 'categories' | 'services', id: string, name: string) => {
+    if (!can('catalog.manage')) { setError('ليس لديك صلاحية إدارة الأقسام والخدمات.'); return; }
     if (!selectedBrand) return;
     if (!window.confirm(`هل تريد إخفاء "${name}" من الموقع؟ يمكنك إعادته لاحقاً من التعديل.`)) return;
     setBusy(true); setError(''); setMessage('');
@@ -850,6 +856,7 @@ export default function AdminPage() {
   };
 
   const updateBookingStatus = async (id: string, status: string) => {
+    if (!can('bookings.manage')) { setError('ليس لديك صلاحية تعديل الحجوزات.'); return; }
     const { error: updateError } = await supabase
       .from('bookings')
       .update({ status })
@@ -1248,7 +1255,7 @@ export default function AdminPage() {
                     </p>
                   </div>
 
-                  <div className="flex gap-2">
+                  {can('catalog.manage') && <div className="flex gap-2">
                     <button
                       onClick={() => setShowCategoryForm(true)}
                       className="inline-flex items-center gap-2 rounded-xl border border-stone-200 px-3 py-2.5 text-xs font-bold hover:bg-stone-50"
@@ -1265,7 +1272,7 @@ export default function AdminPage() {
                       <Plus size={15} />
                       خدمة جديدة
                     </button>
-                  </div>
+                  </div>}
                 </div>
 
                 <div className="space-y-4">
@@ -1285,10 +1292,10 @@ export default function AdminPage() {
                             <p className="mt-1 text-[11px] text-stone-400">{cat.slug}</p>
                           </div>
                         </div>
-                        <div className="flex flex-wrap gap-2">
+                        {can('catalog.manage') && <div className="flex flex-wrap gap-2">
                           <button type="button" onClick={() => setCategoryEditor({ ...cat })} className="rounded-lg border border-stone-200 px-3 py-2 text-xs font-bold">تعديل القسم</button>
                           <button type="button" onClick={() => void archiveCatalogItem('categories', cat.id, cat.name_ar)} className="rounded-lg border border-red-200 px-3 py-2 text-xs font-bold text-red-700"><Trash2 size={13} className="ml-1 inline" /> إخفاء</button>
-                        </div>
+                        </div>}
                       </div>
                       <div className="mt-3 divide-y divide-stone-100">
                         {services.filter((item) => item.category_id === cat.id).map((service) => (
@@ -1305,10 +1312,10 @@ export default function AdminPage() {
                                 </div>
                               </div>
                             </div>
-                            <div className="flex gap-2">
+                            {can('catalog.manage') && <div className="flex gap-2">
                               <button type="button" onClick={() => setServiceEditor({ ...service, image_urls: service.image_urls ?? [] })} className="rounded-lg border border-stone-200 px-3 py-2 text-xs font-bold">تعديل</button>
                               <button type="button" onClick={() => void archiveCatalogItem('services', service.id, service.name_ar)} className="rounded-lg border border-red-200 px-3 py-2 text-xs font-bold text-red-700"><Trash2 size={13} className="ml-1 inline" /> إخفاء</button>
-                            </div>
+                            </div>}
                           </div>
                         ))}
                         {services.every((item) => item.category_id !== cat.id) && <p className="py-3 text-xs text-stone-400">لا توجد خدمات في هذا القسم بعد.</p>}
@@ -1368,6 +1375,7 @@ export default function AdminPage() {
                               <select
                                 className="rounded-lg border border-stone-200 bg-white px-2 py-1.5 text-xs"
                                 value={b.status}
+                                disabled={!can('bookings.manage')}
                                 onChange={(e) =>
                                   void updateBookingStatus(
                                     b.id,
