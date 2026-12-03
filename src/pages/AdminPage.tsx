@@ -4,14 +4,15 @@ import type { FormEvent } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import type { LucideIcon } from 'lucide-react';
 import {
-  ArrowRight, Building2, CalendarDays, Check, CircleAlert,
+  ArrowRight, Building2, CalendarDays, Check, CircleAlert, Users,
   ExternalLink, ImagePlus, Layers3, LogOut, Palette, Plus,
   RefreshCw, Save, ShieldCheck, Sparkles, Store, Trash2, X
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import type { Brand } from '@/lib/types';
+import UserManagementPanel from '@/components/admin/UserManagementPanel';
 
-type Tab = 'brands' | 'catalog' | 'bookings' | 'identity' | 'approvals';
+type Tab = 'brands' | 'catalog' | 'bookings' | 'identity' | 'users' | 'approvals';
 
 type CategoryRow = {
   id: string;
@@ -945,6 +946,7 @@ export default function AdminPage() {
     { id: 'catalog', label: 'الأقسام والخدمات', icon: Layers3 },
     { id: 'bookings', label: 'الحجوزات', icon: CalendarDays },
     { id: 'identity', label: 'الهوية والتصميم', icon: Palette },
+    ...(isPlatformAdmin ? [{ id: 'users' as Tab, label: 'إدارة المستخدمين', icon: Users }] : []),
     ...(isPlatformAdmin
       ? [
           {
@@ -1628,6 +1630,10 @@ export default function AdminPage() {
                   </div>
                 </form>
               </section>
+            )}
+
+            {tab === 'users' && isPlatformAdmin && (
+              <UserManagementPanel brands={brands} />
             )}
 
             {tab === 'approvals' && isPlatformAdmin && (
