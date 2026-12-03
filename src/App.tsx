@@ -3,6 +3,7 @@ import HomePage from '@/pages/HomePage';
 import AdminPage from '@/pages/AdminPage';
 import PlatformHomePage from '@/pages/PlatformHomePage';
 import BrandStorefrontPage from '@/pages/BrandStorefrontPage';
+import AuthCallbackPage from '@/pages/AuthCallbackPage';
 import { LanguageProvider } from '@/lib/language';
 
 function getRoute(hash: string) {
@@ -14,6 +15,7 @@ function getRoute(hash: string) {
 }
 
 export default function App() {
+  if (window.location.pathname.replace(/\\/$/, '') === '/auth/callback') return <AuthCallbackPage />;
   const [hash, setHash] = useState(() => window.location.hash);
   useEffect(() => {
     const onHashChange = () => setHash(window.location.hash);
