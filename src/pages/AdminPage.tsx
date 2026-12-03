@@ -1102,7 +1102,7 @@ export default function AdminPage() {
         ) : (
           <>
             <section className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              <div className={`${panelClass} p-5`}>
+              {can('brand.view') && <div className={`${panelClass} p-5`}>
                 <div className="flex items-center justify-between">
                   <span className="text-sm text-stone-500">
                     البراندات المتاحة لحسابك
@@ -1110,9 +1110,9 @@ export default function AdminPage() {
                   <Store className="text-amber-600" />
                 </div>
                 <p className="mt-3 text-3xl font-black">{brands.length}</p>
-              </div>
+              </div>}
 
-              <div className={`${panelClass} p-5`}>
+              {can('catalog.view') && <div className={`${panelClass} p-5`}>
                 <div className="flex items-center justify-between">
                   <span className="text-sm text-stone-500">
                     الأقسام في البراند المحدد
@@ -1122,9 +1122,9 @@ export default function AdminPage() {
                 <p className="mt-3 text-3xl font-black">
                   {categories.length}
                 </p>
-              </div>
+              </div>}
 
-              <div className={`${panelClass} p-5`}>
+              {can('catalog.view') && <div className={`${panelClass} p-5`}>
                 <div className="flex items-center justify-between">
                   <span className="text-sm text-stone-500">
                     الخدمات والمنتجات
@@ -1134,9 +1134,9 @@ export default function AdminPage() {
                 <p className="mt-3 text-3xl font-black">
                   {services.length}
                 </p>
-              </div>
+              </div>}
 
-              <div className={`${panelClass} p-5`}>
+              {can('bookings.view') && <div className={`${panelClass} p-5`}>
                 <div className="flex items-center justify-between">
                   <span className="text-sm text-stone-500">طلبات الحجز</span>
                   <CalendarDays className="text-amber-600" />
@@ -1144,7 +1144,7 @@ export default function AdminPage() {
                 <p className="mt-3 text-3xl font-black">
                   {bookings.length}
                 </p>
-              </div>
+              </div>}
             </section>
 
             <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
