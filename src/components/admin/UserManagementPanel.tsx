@@ -34,7 +34,30 @@ export default function UserManagementPanel({ brands, isPlatformAdmin = false }:
   const [form, setForm] = useState({ full_name: '', email: '', role: 'viewer' as Member['role'], permissions: emptyPermissions() });
 
   const call = async (payload: Record<string, unknown>) => {
-    const { data, error: invokeError } = await supabase.functions.invoke('manage-brand-users', { body: payload });
+    // Make sure the Edge Function receives a current access token, even when
+    // the installed PWA has been open for a long time.
+    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError) throw sessionError;
+
+    let accessToken = sessionData.session?.access_token;
+    const expiresAt = sessionData.session?.expires_at ?? 0;
+
+    if (!accessToken) {
+      throw new Error('جلسة الدخول غير موجودة. سجّل الخروج ثم ادخل مرة أخرى.');
+    }
+
+    if (expiresAt > 0 && expiresAt * 1000 <= Date.now() + 60_000) {
+      const { data: refreshed, error: refreshError } = await supabase.auth.refreshSession();
+      if (refreshError || !refreshed.session?.access_token) {
+        throw new Error('انتهت جلسة الدخول وتعذر تجديدها. سجّل الخروج ثم ادخل مرة أخرى.');
+      }
+      accessToken = refreshed.session.access_token;
+    }
+
+    const { data, error: invokeError } = await supabase.functions.invoke('manage-brand-users', {
+      body: payload,
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
     if (invokeError) throw invokeError;
     if (data?.error) throw new Error(data.error);
     return data;
