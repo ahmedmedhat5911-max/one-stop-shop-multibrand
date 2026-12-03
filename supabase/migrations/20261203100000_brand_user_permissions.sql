@@ -1,4 +1,8 @@
--- Granular brand-member access and secure user invitations.
+-- Granular brand-member access while preserving the platform approval workflow.
+-- Safe to run once: adds membership fields, updates permission helpers and narrows
+-- booking/change-request access. Catalogue writes remain platform-admin-only;
+-- brand members must continue using change_requests for catalogue changes.
+
 alter table public.brand_members
   add column if not exists permissions jsonb not null default '{}'::jsonb,
   add column if not exists is_active boolean not null default true;
@@ -32,7 +36,7 @@ $$;
 revoke all on function public.has_brand_permission(uuid, text) from public;
 grant execute on function public.has_brand_permission(uuid, text) to authenticated;
 
--- A suspended membership cannot retain access through role-based checks.
+-- Suspended memberships must fail every role-based policy check.
 create or replace function public.has_brand_role(target_brand uuid, allowed_roles text[])
 returns boolean
 language sql
@@ -49,27 +53,18 @@ as $$
   );
 $$;
 
+-- Brand identity changes require the explicit brand.settings permission.
 drop policy if exists "Brand managers update their brand" on public.brands;
 create policy "Brand managers update their brand" on public.brands
 for update to authenticated
 using (public.has_brand_permission(id, 'brand.settings'))
 with check (public.has_brand_permission(id, 'brand.settings'));
 
-drop policy if exists "Brand teams manage categories" on public.categories;
-create policy "Brand teams manage categories" on public.categories
-for all to authenticated
-using (public.has_brand_permission(brand_id, 'catalog.manage'))
-with check (public.has_brand_permission(brand_id, 'catalog.manage'));
+-- IMPORTANT: Do not create member write policies on categories/services.
+-- Existing platform-admin-only write policies remain intact so catalogue
+-- changes submitted by brand members still require platform approval.
 
-drop policy if exists "Brand teams manage services" on public.services;
-create policy "Brand teams manage services" on public.services
-for all to authenticated
-using (public.has_brand_permission(brand_id, 'catalog.manage'))
-with check (
-  public.has_brand_permission(brand_id, 'catalog.manage')
-  and exists (select 1 from public.categories c where c.id = category_id and c.brand_id = brand_id)
-);
-
+-- Booking visibility and updates follow the explicit permission switches.
 drop policy if exists "Brand teams read bookings" on public.bookings;
 create policy "Brand teams read bookings" on public.bookings
 for select to authenticated
@@ -81,17 +76,37 @@ for update to authenticated
 using (public.has_brand_permission(brand_id, 'bookings.manage'))
 with check (public.has_brand_permission(brand_id, 'bookings.manage'));
 
--- Only platform admins can inspect every membership; members can still inspect their own row.
+-- Change requests remain the only route for member catalogue changes.
+-- Brand identity requests require brand.settings; catalogue/branch requests
+-- require catalog.manage. Only the platform-admin policy can review/update them.
+drop policy if exists "Brand members submit change requests" on public.change_requests;
+create policy "Brand members submit change requests" on public.change_requests
+for insert to authenticated
+with check (
+  auth.uid() = requested_by
+  and status = 'pending'
+  and reviewed_by is null
+  and reviewed_at is null
+  and case
+    when target_table = 'brands'
+      then public.has_brand_permission(brand_id, 'brand.settings')
+    when target_table in ('categories', 'services', 'branches')
+      then public.has_brand_permission(brand_id, 'catalog.manage')
+    else false
+  end
+);
+
+-- Users can see their own membership; team managers can see the brand team.
 drop policy if exists "Users read own memberships" on public.brand_members;
 create policy "Users read own memberships" on public.brand_members
 for select to authenticated
 using (
   user_id = (select auth.uid())
   or public.is_platform_admin()
-  or public.has_brand_role(brand_id, array['owner','admin'])
+  or public.has_brand_permission(brand_id, 'team.manage')
 );
 
 comment on column public.brand_members.permissions is
-  'Per-brand permission overrides. Supported keys: brand.view, brand.settings, catalog.view, catalog.manage, bookings.view, bookings.manage, reports.view, team.manage.';
+  'Per-brand permission switches: brand.view, brand.settings, catalog.view, catalog.manage, bookings.view, bookings.manage, reports.view, team.manage.';
 comment on column public.brand_members.is_active is
   'False disables this user membership for the specific brand without deleting the Auth account.';
