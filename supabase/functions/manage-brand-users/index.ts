@@ -176,6 +176,29 @@ Deno.serve(async (req) => {
       return json({ success: true });
     }
 
+    if (action === 'remove') {
+      const userId = String(body.user_id ?? '');
+      if (!userId) return json({ error: 'يجب تحديد المستخدم المطلوب إزالته.' }, 400);
+      if (!isPlatformAdmin && userId === authData.user.id) {
+        return json({ error: 'لا يمكنك إزالة حسابك بنفسك.' }, 403);
+      }
+      const { data: targetMembership, error: targetError } = await admin
+        .from('brand_members')
+        .select('role')
+        .eq('brand_id', brandId)
+        .eq('user_id', userId)
+        .maybeSingle();
+      if (targetError) throw targetError;
+      if (!targetMembership) return json({ error: 'المستخدم غير مرتبط بهذا البراند.' }, 404);
+      if (!isPlatformAdmin && ['owner', 'admin'].includes(targetMembership.role)) {
+        return json({ error: 'لا يمكنك إزالة مالك أو مدير البراند.' }, 403);
+      }
+      const { error: deleteError } = await admin.from('brand_members')
+        .delete().eq('brand_id', brandId).eq('user_id', userId);
+      if (deleteError) throw deleteError;
+      return json({ success: true, removed_from_brand_only: true });
+    }
+
     if (action === 'resend') {
       const email = String(body.email ?? '').trim().toLowerCase();
       if (!email) return json({ error: 'البريد الإلكتروني غير صحيح.' }, 400);
