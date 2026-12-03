@@ -5,7 +5,7 @@ import type { Session } from '@supabase/supabase-js';
 import type { LucideIcon } from 'lucide-react';
 import {
   ArrowRight, Building2, CalendarDays, Check, CircleAlert,
-  ExternalLink, Eye, EyeOff, ImagePlus, Layers3, LogOut, Palette, Plus,
+  ExternalLink, ImagePlus, Layers3, LogOut, Palette, Plus,
   RefreshCw, Save, ShieldCheck, Sparkles, Store, Trash2, X
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
