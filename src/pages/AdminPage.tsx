@@ -1642,7 +1642,7 @@ export default function AdminPage() {
             )}
 
             {activeTab === 'users' && (
-              <UserManagementPanel brands={brands} />
+              <UserManagementPanel brands={brands} isPlatformAdmin={isPlatformAdmin} />
             )}
 
             {activeTab === 'approvals' && isPlatformAdmin && (
