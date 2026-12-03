@@ -51,7 +51,7 @@ Deno.serve(async (req) => {
     if (!brandId) return json({ error: 'يجب تحديد البراند.' }, 400);
 
     const siteUrl = (Deno.env.get('SITE_URL') ?? 'https://onestop-9za.pages.dev').replace(/\/$/, '');
-    const redirectTo = `${siteUrl}/#/admin`;
+    const redirectTo = `${siteUrl}/auth/callback`;
 
     let actorPermissions: Record<string, boolean> = {};
     if (!isPlatformAdmin) {
