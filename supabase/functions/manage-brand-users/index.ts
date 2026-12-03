@@ -202,20 +202,40 @@ Deno.serve(async (req) => {
     if (action === 'resend') {
       const email = String(body.email ?? '').trim().toLowerCase();
       if (!email) return json({ error: 'البريد الإلكتروني غير صحيح.' }, 400);
-      if (!isPlatformAdmin) {
-        const { data: usersData, error: usersError } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
-        if (usersError) throw usersError;
-        const targetUser = (usersData.users ?? []).find((user) => user.email?.toLowerCase() === email);
-        if (!targetUser) return json({ error: 'المستخدم غير موجود.' }, 404);
-        const { data: membership, error: membershipError } = await admin
-          .from('brand_members').select('user_id')
-          .eq('brand_id', brandId).eq('user_id', targetUser.id).maybeSingle();
-        if (membershipError) throw membershipError;
-        if (!membership) return json({ error: 'المستخدم غير مرتبط بهذا البراند.' }, 403);
+
+      const { data: usersData, error: usersError } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
+      if (usersError) throw usersError;
+      const targetUser = (usersData.users ?? []).find((user) => user.email?.toLowerCase() === email);
+      if (!targetUser) return json({ error: 'المستخدم غير موجود في النظام.' }, 404);
+
+      const { data: membership, error: membershipError } = await admin
+        .from('brand_members').select('user_id')
+        .eq('brand_id', brandId).eq('user_id', targetUser.id).maybeSingle();
+      if (membershipError) throw membershipError;
+      if (!membership) return json({ error: 'المستخدم غير مرتبط بهذا البراند.' }, 403);
+
+      const siteUrl = (Deno.env.get('SITE_URL') ?? 'https://ahmedmedhat5911-max.github.io/one-stop-shop-multibrand').replace(/\\/$/, '');
+      const redirectTo = `${siteUrl}/#/admin`;
+
+      if (!targetUser.email_confirmed_at) {
+        const { error: resendError } = await admin.auth.admin.resend({
+          type: 'invite',
+          email,
+          options: { emailRedirectTo: redirectTo },
+        });
+        if (resendError) throw resendError;
+        return json({ success: true, method: 'invite' });
       }
-      const { error: resendError } = await admin.auth.admin.resend({ type: 'invite', email });
-      if (resendError) throw resendError;
-      return json({ success: true });
+
+      const emailClient = createClient(supabaseUrl, anonKey, {
+        auth: { persistSession: false, autoRefreshToken: false },
+      });
+      const { error: magicLinkError } = await emailClient.auth.signInWithOtp({
+        email,
+        options: { emailRedirectTo: redirectTo, shouldCreateUser: false },
+      });
+      if (magicLinkError) throw magicLinkError;
+      return json({ success: true, method: 'magic_link' });
     }
 
     return json({ error: 'العملية المطلوبة غير معروفة.' }, 400);
