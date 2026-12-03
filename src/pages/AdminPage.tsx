@@ -500,6 +500,17 @@ export default function AdminPage() {
         brand_id: data.id,
         user_id: session.user.id,
         role: 'owner',
+        is_active: true,
+        permissions: {
+          'brand.view': true,
+          'brand.settings': true,
+          'catalog.view': true,
+          'catalog.manage': true,
+          'bookings.view': true,
+          'bookings.manage': true,
+          'reports.view': true,
+          'team.manage': true,
+        },
       });
 
     if (memberError) {
