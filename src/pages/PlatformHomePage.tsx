@@ -18,8 +18,12 @@ export default function PlatformHomePage() {
   .order('created_at', { ascending: true })
       .then(({ data, error: queryError }) => {
         if (!alive) return;
-        if (queryError) setError('تعذر تحميل البراندات. تأكد من إعداد قاعدة البيانات وتشغيل ملف الترحيل.');
-        setBrands((data ?? []) as Brand[]);
+        if (queryError) {
+          console.error('Failed to load brands:', queryError);
+          setError(`تعذر تحميل البراندات: ${queryError.message}${queryError.code ? ` (كود: ${queryError.code})` : ''}`);
+        } else {
+          setBrands((data ?? []) as Brand[]);
+        }
         setLoading(false);
       });
     return () => { alive = false; };
