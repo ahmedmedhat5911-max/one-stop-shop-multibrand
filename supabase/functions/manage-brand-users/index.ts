@@ -48,6 +48,54 @@ Deno.serve(async (req) => {
     const body = await req.json();
     const action = String(body.action ?? '');
     const brandId = String(body.brand_id ?? '');
+
+    // Platform admins can inspect and manage a user's access across all brands.
+    if (action === 'list_user_brands' || action === 'sync_user_brands') {
+      if (!isPlatformAdmin) return json({ error: 'هذه العملية متاحة لمدير المنصة فقط.' }, 403);
+      const userId = String(body.user_id ?? '');
+      if (!userId) return json({ error: 'يجب تحديد المستخدم.' }, 400);
+
+      if (action === 'list_user_brands') {
+        const { data: memberships, error: membershipsError } = await admin
+          .from('brand_members')
+          .select('brand_id,role,permissions,is_active')
+          .eq('user_id', userId);
+        if (membershipsError) throw membershipsError;
+        return json({ memberships: memberships ?? [] });
+      }
+
+      const selectedIds = Array.isArray(body.brand_ids)
+        ? [...new Set(body.brand_ids.map((id: unknown) => String(id)).filter(Boolean))]
+        : [];
+      const role = String(body.role ?? 'viewer');
+      if (!['owner', 'admin', 'editor', 'viewer'].includes(role)) {
+        return json({ error: 'الدور المحدد غير صحيح.' }, 400);
+      }
+      const permissions = Object.fromEntries(
+        permissionKeys.map((key) => [key, body.permissions?.[key] === true]),
+      );
+      const { data: existing, error: existingError } = await admin
+        .from('brand_members')
+        .select('brand_id')
+        .eq('user_id', userId);
+      if (existingError) throw existingError;
+      const existingIds = new Set((existing ?? []).map((row) => row.brand_id));
+      const toRemove = [...existingIds].filter((id) => !selectedIds.includes(id));
+      if (toRemove.length) {
+        const { error: removeError } = await admin.from('brand_members')
+          .delete().eq('user_id', userId).in('brand_id', toRemove);
+        if (removeError) throw removeError;
+      }
+      const toAdd = selectedIds.filter((id) => !existingIds.has(id));
+      if (toAdd.length) {
+        const { error: addError } = await admin.from('brand_members').insert(
+          toAdd.map((id) => ({ brand_id: id, user_id: userId, role, permissions, is_active: true })),
+        );
+        if (addError) throw addError;
+      }
+      return json({ success: true, assigned_count: selectedIds.length, added_count: toAdd.length, removed_count: toRemove.length });
+    }
+
     if (!brandId) return json({ error: 'يجب تحديد البراند.' }, 400);
 
     const siteUrl = (Deno.env.get('SITE_URL') ?? 'https://onestop-9za.pages.dev').replace(/\/$/, '');
@@ -88,14 +136,30 @@ Deno.serve(async (req) => {
       if (membersError) throw membersError;
       if (usersError) throw usersError;
       const userMap = new Map((usersData.users ?? []).map((user) => [user.id, user]));
+      const memberUserIds = [...new Set((memberships ?? []).map((member) => member.user_id))];
+      const { data: allMemberships, error: allMembershipsError } = memberUserIds.length
+        ? await admin.from('brand_members').select('user_id,brand_id,permissions,is_active').in('user_id', memberUserIds)
+        : { data: [], error: null };
+      if (allMembershipsError) throw allMembershipsError;
+      const accessSummary = new Map<string, { brandCount: number; permissionCount: number }>();
+      for (const membership of allMemberships ?? []) {
+        const current = accessSummary.get(membership.user_id) ?? { brandCount: 0, permissionCount: 0 };
+        if (membership.is_active) current.brandCount += 1;
+        current.permissionCount += permissionKeys.filter((key) => membership.permissions?.[key] === true).length;
+        accessSummary.set(membership.user_id, current);
+      }
       return json({
         users: (memberships ?? []).map((member) => {
           const authUser = userMap.get(member.user_id);
+          const summary = accessSummary.get(member.user_id) ?? { brandCount: 0, permissionCount: 0 };
           return {
             ...member,
             email: authUser?.email ?? '',
             email_confirmed: Boolean(authUser?.email_confirmed_at),
             last_sign_in_at: authUser?.last_sign_in_at ?? null,
+            brand_access_count: summary.brandCount,
+            total_permission_count: summary.permissionCount,
+            current_brand_permission_count: permissionKeys.filter((key) => member.permissions?.[key] === true).length,
           };
         }),
       });
