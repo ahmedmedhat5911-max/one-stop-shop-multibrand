@@ -79,6 +79,7 @@ export default function AdminPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
+  const [brandAccess, setBrandAccess] = useState<Record<string, Record<string, boolean>>>({});
   const [brands, setBrands] = useState<Brand[]>([]);
   const [selectedBrandId, setSelectedBrandId] = useState('');
   const [tab, setTab] = useState<Tab>('brands');
@@ -147,6 +148,9 @@ export default function AdminPage() {
     () => brands.find((b) => b.id === selectedBrandId) ?? null,
     [brands, selectedBrandId]
   );
+
+  const can = (permission: string) =>
+    isPlatformAdmin || brandAccess[selectedBrandId]?.[permission] === true;
 
   // إرسال طلب تعديل إلى مدير المنصة
   const submitChangeRequest = async (params: {
@@ -277,6 +281,7 @@ export default function AdminPage() {
     let brandRows: Brand[] = [];
 
     if (admin) {
+      setBrandAccess({});
       const result = await supabase
         .from('brands')
         .select('*')
@@ -287,12 +292,14 @@ export default function AdminPage() {
     } else {
       const memberships = await supabase
         .from('brand_members')
-        .select('brand_id')
-        .eq('user_id', userId);
+        .select('brand_id,permissions,is_active')
+        .eq('user_id', userId)
+        .eq('is_active', true);
 
-      const ids = (
-        (memberships.data ?? []) as { brand_id: string }[]
-      ).map((item) => item.brand_id);
+      if (memberships.error) setError(memberships.error.message);
+      const activeMemberships = (memberships.data ?? []) as { brand_id: string; permissions: Record<string, boolean> | null; is_active: boolean }[];
+      setBrandAccess(Object.fromEntries(activeMemberships.map((item) => [item.brand_id, item.permissions ?? {}])));
+      const ids = activeMemberships.map((item) => item.brand_id);
 
       if (ids.length) {
         const result = await supabase
@@ -337,6 +344,7 @@ export default function AdminPage() {
         } else {
           setBrands([]);
           setIsPlatformAdmin(false);
+          setBrandAccess({});
           setChangeRequests([]);
           setLoading(false);
         }
@@ -942,11 +950,11 @@ export default function AdminPage() {
   }
 
   const tabs: { id: Tab; label: string; icon: LucideIcon }[] = [
-    { id: 'brands', label: 'البراندات', icon: Store },
-    { id: 'catalog', label: 'الأقسام والخدمات', icon: Layers3 },
-    { id: 'bookings', label: 'الحجوزات', icon: CalendarDays },
-    { id: 'identity', label: 'الهوية والتصميم', icon: Palette },
-    ...(isPlatformAdmin ? [{ id: 'users' as Tab, label: 'إدارة المستخدمين', icon: Users }] : []),
+    ...(can('brand.view') ? [{ id: 'brands' as Tab, label: 'البراندات', icon: Store }] : []),
+    ...(can('catalog.view') ? [{ id: 'catalog' as Tab, label: 'الأقسام والخدمات', icon: Layers3 }] : []),
+    ...(can('bookings.view') ? [{ id: 'bookings' as Tab, label: 'الحجوزات', icon: CalendarDays }] : []),
+    ...(can('brand.settings') ? [{ id: 'identity' as Tab, label: 'الهوية والتصميم', icon: Palette }] : []),
+    ...(isPlatformAdmin || can('team.manage') ? [{ id: 'users' as Tab, label: 'إدارة المستخدمين', icon: Users }] : []),
     ...(isPlatformAdmin
       ? [
           {
@@ -959,6 +967,7 @@ export default function AdminPage() {
         ]
       : []),
   ];
+  const activeTab = tabs.some((item) => item.id === tab) ? tab : (tabs[0]?.id ?? 'brands');
 
   return (
     <div dir="rtl" className="min-h-screen bg-[#f5f2ed] text-stone-900">
@@ -1116,7 +1125,7 @@ export default function AdminPage() {
                     key={id}
                     onClick={() => setTab(id)}
                     className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition ${
-                      tab === id
+                      activeTab === id
                         ? 'bg-[#241820] text-amber-200 shadow'
                         : 'border border-stone-200 bg-white text-stone-600 hover:bg-stone-50'
                     }`}
@@ -1144,7 +1153,7 @@ export default function AdminPage() {
               </label>
             </div>
 
-            {tab === 'brands' && (
+            {activeTab === 'brands' && (
               <section className="grid gap-4 lg:grid-cols-2">
                 {brands.map((brand) => (
                   <article
@@ -1227,7 +1236,7 @@ export default function AdminPage() {
               </section>
             )}
 
-            {tab === 'catalog' && (
+            {activeTab === 'catalog' && (
               <section className={`${panelClass} p-5 sm:p-6`}>
                 <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
                   <div>
@@ -1316,7 +1325,7 @@ export default function AdminPage() {
               </section>
             )}
 
-            {tab === 'bookings' && (
+            {activeTab === 'bookings' && (
               <section className={`${panelClass} overflow-hidden`}>
                 <div className="border-b border-stone-100 p-5">
                   <h2 className="text-xl font-black">طلبات الحجز</h2>
@@ -1385,7 +1394,7 @@ export default function AdminPage() {
               </section>
             )}
 
-            {tab === 'identity' && selectedBrand && (
+            {activeTab === 'identity' && selectedBrand && (
               <section className={`${panelClass} p-5 sm:p-7`}>
                 <div className="mb-6">
                   <h2 className="text-xl font-black">
@@ -1632,11 +1641,11 @@ export default function AdminPage() {
               </section>
             )}
 
-            {tab === 'users' && isPlatformAdmin && (
+            {activeTab === 'users' && (
               <UserManagementPanel brands={brands} />
             )}
 
-            {tab === 'approvals' && isPlatformAdmin && (
+            {activeTab === 'approvals' && isPlatformAdmin && (
               <section className={`${panelClass} p-5 sm:p-6`}>
                 <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
                   <div>
