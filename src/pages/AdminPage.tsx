@@ -1,0 +1,2102 @@
+
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { FormEvent } from 'react';
+import type { Session } from '@supabase/supabase-js';
+import type { LucideIcon } from 'lucide-react';
+import {
+  ArrowRight, Building2, CalendarDays, Check, CircleAlert,
+  ExternalLink, Layers3, LogOut, Palette, Plus, RefreshCw, Save, ShieldCheck,
+  Sparkles, Store, X
+} from 'lucide-react';
+import { supabase } from '@/lib/supabase';
+import type { Brand } from '@/lib/types';
+
+type Tab = 'brands' | 'catalog' | 'bookings' | 'identity' | 'approvals';
+
+type CategoryRow = {
+  id: string;
+  brand_id: string;
+  slug: string;
+  name_ar: string;
+  tagline_ar: string;
+  description_ar: string;
+  sort_order: number;
+};
+
+type ServiceRow = {
+  id: string;
+  brand_id: string;
+  category_id: string;
+  name_ar: string;
+  description_ar: string;
+  price_from: number;
+  duration_minutes: number | null;
+  is_package: boolean;
+};
+
+type BookingRow = {
+  id: string;
+  customer_name: string;
+  phone: string;
+  city: string | null;
+  preferred_date: string;
+  preferred_time: string;
+  status: string;
+  created_at: string;
+  service_id: string | null;
+};
+
+type ChangeRequestRow = {
+  id: string;
+  brand_id: string;
+  requested_by: string;
+  target_table: string;
+  target_id: string | null;
+  action: string;
+  payload: Record<string, unknown>;
+  status: 'pending' | 'approved' | 'rejected';
+  admin_note: string | null;
+  requested_at: string;
+  reviewed_at: string | null;
+  reviewed_by: string | null;
+};
+
+const inputClass =
+  'w-full rounded-xl border border-stone-200 bg-white px-4 py-3 text-sm text-stone-900 outline-none transition focus:border-amber-500 focus:ring-2 focus:ring-amber-100';
+
+const panelClass =
+  'rounded-2xl border border-stone-200 bg-white shadow-sm';
+
+export default function AdminPage() {
+  const [session, setSession] = useState<Session | null>(null);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
+  const [brands, setBrands] = useState<Brand[]>([]);
+  const [selectedBrandId, setSelectedBrandId] = useState('');
+  const [tab, setTab] = useState<Tab>('brands');
+  const [categories, setCategories] = useState<CategoryRow[]>([]);
+  const [services, setServices] = useState<ServiceRow[]>([]);
+  const [bookings, setBookings] = useState<BookingRow[]>([]);
+  const [changeRequests, setChangeRequests] = useState<ChangeRequestRow[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const [showBrandForm, setShowBrandForm] = useState(false);
+  const [showCategoryForm, setShowCategoryForm] = useState(false);
+  const [showServiceForm, setShowServiceForm] = useState(false);
+
+  const [brandForm, setBrandForm] = useState({
+    name: '',
+    slug: '',
+    industry: '',
+    description: '',
+    phone: '',
+    whatsapp: '',
+    logo_url: '',
+    cover_url: '',
+    primary: '#651b2b',
+    secondary: '#d4af37',
+    facebook: '',
+    instagram: '',
+    tiktok: '',
+  });
+
+  const [categoryForm, setCategoryForm] = useState({
+    name_ar: '',
+    slug: '',
+    tagline_ar: '',
+    description_ar: '',
+  });
+
+  const [serviceForm, setServiceForm] = useState({
+    category_id: '',
+    name_ar: '',
+    description_ar: '',
+    price_from: '',
+    duration_minutes: '',
+    is_package: false,
+  });
+
+  const [editForm, setEditForm] = useState({
+    name: '',
+    industry: '',
+    description: '',
+    phone: '',
+    whatsapp: '',
+    logo_url: '',
+    cover_url: '',
+    primary: '#651b2b',
+    secondary: '#d4af37',
+    facebook: '',
+    instagram: '',
+    tiktok: '',
+  });
+
+  const selectedBrand = useMemo(
+    () => brands.find((b) => b.id === selectedBrandId) ?? null,
+    [brands, selectedBrandId]
+  );
+
+  // إرسال طلب تعديل إلى مدير المنصة
+  const submitChangeRequest = async (params: {
+    brandId: string;
+    targetTable: 'brands' | 'categories' | 'services' | 'branches';
+    targetId?: string | null;
+    action: 'create' | 'update' | 'archive' | 'delete';
+    payload: Record<string, unknown>;
+  }) => {
+    if (!session?.user) {
+      throw new Error('يجب تسجيل الدخول أولاً.');
+    }
+
+    const { error: requestError } = await supabase
+      .from('change_requests')
+      .insert({
+        brand_id: params.brandId,
+        requested_by: session.user.id,
+        target_table: params.targetTable,
+        target_id: params.targetId ?? null,
+        action: params.action,
+        payload: params.payload,
+        status: 'pending',
+      });
+
+    if (requestError) {
+      throw requestError;
+    }
+  };
+
+  // تحميل طلبات التعديل - لمدير المنصة فقط
+  const loadChangeRequests = useCallback(async () => {
+    if (!isPlatformAdmin) {
+      setChangeRequests([]);
+      return;
+    }
+
+    const { data, error: requestError } = await supabase
+      .from('change_requests')
+      .select('*')
+      .order('requested_at', { ascending: false });
+
+    if (requestError) {
+      setError(requestError.message);
+      return;
+    }
+
+    setChangeRequests((data ?? []) as ChangeRequestRow[]);
+  }, [isPlatformAdmin]);
+
+  // الموافقة على طلب أو رفضه
+  const reviewChangeRequest = async (
+    requestId: string,
+    decision: 'approve' | 'reject'
+  ) => {
+    if (!isPlatformAdmin) {
+      setError('غير مسموح إلا لمدير المنصة بمراجعة الطلبات.');
+      return;
+    }
+
+    const note = window.prompt(
+      decision === 'approve'
+        ? 'اكتب ملاحظات الموافقة (اختياري):'
+        : 'اكتب سبب رفض الطلب:'
+    );
+
+    if (note === null) return;
+
+    setBusy(true);
+    setError('');
+    setMessage('');
+
+    let reviewError: { message: string } | null = null;
+
+    if (decision === 'approve') {
+      const result = await supabase.rpc('approve_change_request', {
+        p_request_id: requestId,
+        p_admin_note: note.trim() || null,
+      });
+
+      reviewError = result.error;
+    } else {
+      const result = await supabase.rpc('reject_change_request', {
+        p_request_id: requestId,
+        p_admin_note: note.trim() || null,
+      });
+
+      reviewError = result.error;
+    }
+
+    setBusy(false);
+
+    if (reviewError) {
+      setError(reviewError.message);
+      return;
+    }
+
+    setMessage(
+      decision === 'approve'
+        ? 'تمت الموافقة على الطلب.'
+        : 'تم رفض الطلب.'
+    );
+
+    await loadChangeRequests();
+  };
+
+  useEffect(() => {
+    if (isPlatformAdmin) {
+      void loadChangeRequests();
+    } else {
+      setChangeRequests([]);
+    }
+  }, [isPlatformAdmin, loadChangeRequests]);
+
+  const loadWorkspace = useCallback(async (userId: string) => {
+    setLoading(true);
+    setError('');
+
+    const adminResult = await supabase
+      .from('platform_admins')
+      .select('user_id')
+      .eq('user_id', userId)
+      .maybeSingle();
+
+    const admin = Boolean(adminResult.data?.user_id);
+    setIsPlatformAdmin(admin);
+
+    let brandRows: Brand[] = [];
+
+    if (admin) {
+      const result = await supabase
+        .from('brands')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (result.error) setError(result.error.message);
+      brandRows = (result.data ?? []) as Brand[];
+    } else {
+      const memberships = await supabase
+        .from('brand_members')
+        .select('brand_id')
+        .eq('user_id', userId);
+
+      const ids = (
+        (memberships.data ?? []) as { brand_id: string }[]
+      ).map((item) => item.brand_id);
+
+      if (ids.length) {
+        const result = await supabase
+          .from('brands')
+          .select('*')
+          .in('id', ids)
+          .order('created_at', { ascending: false });
+
+        if (result.error) setError(result.error.message);
+        brandRows = (result.data ?? []) as Brand[];
+      }
+    }
+
+    setBrands(brandRows);
+
+    setSelectedBrandId((current) =>
+      brandRows.some((b) => b.id === current)
+        ? current
+        : (brandRows[0]?.id ?? '')
+    );
+
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session);
+
+      if (data.session?.user) {
+        void loadWorkspace(data.session.user.id);
+      } else {
+        setLoading(false);
+      }
+    });
+
+    const { data: listener } = supabase.auth.onAuthStateChange(
+      (_event, nextSession) => {
+        setSession(nextSession);
+
+        if (nextSession?.user) {
+          void loadWorkspace(nextSession.user.id);
+        } else {
+          setBrands([]);
+          setIsPlatformAdmin(false);
+          setChangeRequests([]);
+          setLoading(false);
+        }
+      }
+    );
+
+    return () => listener.subscription.unsubscribe();
+  }, [loadWorkspace]);
+
+  const loadBrandData = useCallback(async (brandId: string) => {
+    if (!brandId) {
+      setCategories([]);
+      setServices([]);
+      setBookings([]);
+      return;
+    }
+
+    const [catRes, serviceRes, bookingRes] = await Promise.all([
+      supabase
+        .from('categories')
+        .select(
+          'id,brand_id,slug,name_ar,tagline_ar,description_ar,sort_order'
+        )
+        .eq('brand_id', brandId)
+        .order('sort_order'),
+
+      supabase
+        .from('services')
+        .select(
+          'id,brand_id,category_id,name_ar,description_ar,price_from,duration_minutes,is_package'
+        )
+        .eq('brand_id', brandId)
+        .order('name_ar'),
+
+      supabase
+        .from('bookings')
+        .select(
+          'id,customer_name,phone,city,preferred_date,preferred_time,status,created_at,service_id'
+        )
+        .eq('brand_id', brandId)
+        .order('created_at', { ascending: false })
+        .limit(100),
+    ]);
+
+    if (catRes.error) setError(catRes.error.message);
+    if (serviceRes.error) setError(serviceRes.error.message);
+    if (bookingRes.error) setError(bookingRes.error.message);
+
+    setCategories((catRes.data ?? []) as CategoryRow[]);
+    setServices((serviceRes.data ?? []) as ServiceRow[]);
+    setBookings((bookingRes.data ?? []) as BookingRow[]);
+
+    setEditForm({
+      name: selectedBrand?.name ?? '',
+      industry: selectedBrand?.industry ?? '',
+      description: selectedBrand?.description ?? '',
+      phone: selectedBrand?.phone ?? '',
+      whatsapp: selectedBrand?.whatsapp ?? '',
+      logo_url: selectedBrand?.logo_url ?? '',
+      cover_url: selectedBrand?.cover_url ?? '',
+      primary: selectedBrand?.theme?.primary ?? '#651b2b',
+      secondary: selectedBrand?.theme?.secondary ?? '#d4af37',
+      facebook: selectedBrand?.social_links?.facebook ?? '',
+      instagram: selectedBrand?.social_links?.instagram ?? '',
+      tiktok: selectedBrand?.social_links?.tiktok ?? '',
+    });
+  }, [selectedBrand]);
+
+  useEffect(() => {
+    void loadBrandData(selectedBrandId);
+  }, [selectedBrandId, loadBrandData]);
+
+  const signIn = async (event: FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    setError('');
+
+    const { error: authError } =
+      await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      });
+
+    if (authError) setError(authError.message);
+
+    setBusy(false);
+  };
+
+  const createBrand = async (event: FormEvent) => {
+    event.preventDefault();
+
+    if (!session?.user || !isPlatformAdmin) return;
+
+    setBusy(true);
+    setError('');
+    setMessage('');
+
+    const slug = brandForm.slug
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9-]+/g, '-')
+      .replace(/^-|-$/g, '');
+
+    const { data, error: insertError } = await supabase
+      .from('brands')
+      .insert({
+        name: brandForm.name.trim(),
+        slug,
+        industry: brandForm.industry.trim() || null,
+        description: brandForm.description.trim() || null,
+        phone: brandForm.phone.trim() || null,
+        whatsapp: brandForm.whatsapp.trim() || null,
+        logo_url: brandForm.logo_url.trim() || null,
+        cover_url: brandForm.cover_url.trim() || null,
+        social_links: {
+          facebook: brandForm.facebook.trim(),
+          instagram: brandForm.instagram.trim(),
+          tiktok: brandForm.tiktok.trim(),
+        },
+        theme: {
+          primary: brandForm.primary,
+          secondary: brandForm.secondary,
+          background: '#f7f1e8',
+          surface: '#ffffff',
+          text: '#24151a',
+          font: 'Cairo',
+          layout: 'editorial',
+        },
+        status: 'active',
+      })
+      .select('*')
+      .single();
+
+    if (insertError) {
+      setError(insertError.message);
+      setBusy(false);
+      return;
+    }
+
+    const { error: memberError } = await supabase
+      .from('brand_members')
+      .insert({
+        brand_id: data.id,
+        user_id: session.user.id,
+        role: 'owner',
+      });
+
+    if (memberError) {
+      setError(
+        `تم إنشاء البراند لكن تعذر ربط عضويتك: ${memberError.message}`
+      );
+    } else {
+      setMessage('تم إنشاء البراند وإضافة حسابك كمالك له.');
+      setShowBrandForm(false);
+
+      setBrandForm({
+        name: '',
+        slug: '',
+        industry: '',
+        description: '',
+        phone: '',
+        whatsapp: '',
+        logo_url: '',
+        cover_url: '',
+        primary: '#651b2b',
+        secondary: '#d4af37',
+        facebook: '',
+        instagram: '',
+        tiktok: '',
+      });
+    }
+
+    await loadWorkspace(session.user.id);
+    setSelectedBrandId(data.id);
+    setBusy(false);
+  };
+
+  
+  const saveBrand = async (event: FormEvent) => {
+    event.preventDefault();
+
+    if (!selectedBrand) return;
+
+    setBusy(true);
+    setError('');
+    setMessage('');
+
+    const payload = {
+      name: editForm.name.trim(),
+      industry: editForm.industry.trim() || null,
+      description: editForm.description.trim() || null,
+      phone: editForm.phone.trim() || null,
+      whatsapp: editForm.whatsapp.trim() || null,
+      logo_url: editForm.logo_url.trim() || null,
+      cover_url: editForm.cover_url.trim() || null,
+      social_links: {
+        facebook: editForm.facebook.trim(),
+        instagram: editForm.instagram.trim(),
+        tiktok: editForm.tiktok.trim(),
+      },
+      theme: {
+        ...selectedBrand.theme,
+        primary: editForm.primary,
+        secondary: editForm.secondary,
+      },
+    };
+
+    try {
+      if (isPlatformAdmin) {
+        const { error: updateError } = await supabase
+          .from('brands')
+          .update(payload)
+          .eq('id', selectedBrand.id);
+
+        if (updateError) throw updateError;
+
+        setMessage('تم حفظ بيانات وهوية البراند بنجاح.');
+
+        if (session?.user) {
+          await loadWorkspace(session.user.id);
+        }
+      } else {
+        await submitChangeRequest({
+          brandId: selectedBrand.id,
+          targetTable: 'brands',
+          targetId: selectedBrand.id,
+          action: 'update',
+          payload,
+        });
+
+        setMessage('تم إرسال طلب تعديل هوية البراند إلى مدير المنصة. لن تظهر التغييرات إلا بعد الموافقة.');
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'تعذر حفظ التعديلات.'
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+
+  
+  const addCategory = async (event: FormEvent) => {
+    event.preventDefault();
+
+    if (!selectedBrand) return;
+
+    setBusy(true);
+    setError('');
+    setMessage('');
+
+    const slug = categoryForm.slug
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9-]+/g, '-')
+      .replace(/^-|-$/g, '');
+
+    const payload = {
+      name_ar: categoryForm.name_ar.trim(),
+      slug: `${selectedBrand.slug}-${slug}`,
+      tagline_ar: categoryForm.tagline_ar.trim(),
+      description_ar: categoryForm.description_ar.trim(),
+      icon: 'sparkles',
+      gradient: 'from-[#7a1f2b] to-[#2b070d]',
+      sort_order: categories.length + 1,
+    };
+
+    try {
+      if (isPlatformAdmin) {
+        const { error: insertError } = await supabase
+          .from('categories')
+          .insert({
+            brand_id: selectedBrand.id,
+            ...payload,
+          });
+
+        if (insertError) throw insertError;
+
+        setMessage('تمت إضافة القسم بنجاح.');
+        await loadBrandData(selectedBrand.id);
+      } else {
+        await submitChangeRequest({
+          brandId: selectedBrand.id,
+          targetTable: 'categories',
+          action: 'create',
+          payload,
+        });
+
+        setMessage('تم إرسال طلب إضافة القسم إلى مدير المنصة. سيظهر القسم بعد الموافقة.');
+      }
+
+      setShowCategoryForm(false);
+
+      setCategoryForm({
+        name_ar: '',
+        slug: '',
+        tagline_ar: '',
+        description_ar: '',
+      });
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'تعذرت إضافة القسم.'
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+
+  
+  const addService = async (event: FormEvent) => {
+    event.preventDefault();
+
+    if (!selectedBrand) return;
+
+    if (!serviceForm.category_id) {
+      setError('اختر القسم الذي ستضاف إليه الخدمة.');
+      return;
+    }
+
+    if (!serviceForm.name_ar.trim()) {
+      setError('اكتب اسم الخدمة.');
+      return;
+    }
+
+    if (
+      serviceForm.price_from.trim() === '' ||
+      !Number.isFinite(Number(serviceForm.price_from)) ||
+      Number(serviceForm.price_from) < 0
+    ) {
+      setError('اكتب سعرًا صحيحًا للخدمة.');
+      return;
+    }
+
+    setBusy(true);
+    setError('');
+    setMessage('');
+
+    const payload = {
+      category_id: serviceForm.category_id,
+      name_ar: serviceForm.name_ar.trim(),
+      description_ar: serviceForm.description_ar.trim(),
+      price_from: Number(serviceForm.price_from),
+      duration_minutes: serviceForm.duration_minutes
+        ? Number(serviceForm.duration_minutes)
+        : null,
+      is_package: serviceForm.is_package,
+      sort_order: services.length + 1,
+      item_type: 'service',
+      image_urls: [],
+      is_active: true,
+      track_inventory: false,
+      stock_quantity: 0,
+    };
+
+    try {
+      if (isPlatformAdmin) {
+        const { error: insertError } = await supabase
+          .from('services')
+          .insert({
+            brand_id: selectedBrand.id,
+            ...payload,
+          });
+
+        if (insertError) throw insertError;
+
+        setMessage('تمت إضافة الخدمة بنجاح.');
+        await loadBrandData(selectedBrand.id);
+      } else {
+        await submitChangeRequest({
+          brandId: selectedBrand.id,
+          targetTable: 'services',
+          action: 'create',
+          payload,
+        });
+
+        setMessage('تم إرسال طلب إضافة الخدمة إلى مدير المنصة. ستظهر الخدمة بعد الموافقة.');
+      }
+
+      setShowServiceForm(false);
+
+      setServiceForm({
+        category_id: '',
+        name_ar: '',
+        description_ar: '',
+        price_from: '',
+        duration_minutes: '',
+        is_package: false,
+      });
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'تعذرت إضافة الخدمة.'
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+
+  const updateBookingStatus = async (id: string, status: string) => {
+    const { error: updateError } = await supabase
+      .from('bookings')
+      .update({ status })
+      .eq('id', id);
+
+    if (updateError) {
+      setError(updateError.message);
+    } else if (selectedBrand) {
+      await loadBrandData(selectedBrand.id);
+    }
+  };
+
+  const signOut = async () => {
+    await supabase.auth.signOut();
+    window.location.hash = '';
+  };
+
+  if (!session) {
+    return (
+      <div
+        dir="rtl"
+        className="min-h-screen bg-[#100d10] px-4 py-12 text-stone-100"
+      >
+        <div className="mx-auto max-w-md">
+          <a
+            href="#"
+            className="mb-8 inline-flex items-center gap-2 text-sm text-amber-300"
+          >
+            <ArrowRight size={16} />
+            العودة للمنصة
+          </a>
+
+          <div className="rounded-3xl border border-amber-500/20 bg-[#1b171c] p-7 shadow-2xl shadow-black/30 sm:p-9">
+            <div className="mb-7 flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-400/10 text-amber-300">
+              <ShieldCheck size={28} />
+            </div>
+
+            <p className="text-xs font-bold tracking-[0.25em] text-amber-300">
+              ONE STOP SHOP
+            </p>
+
+            <h1 className="mt-3 text-3xl font-black">بوابة الإدارة</h1>
+
+            <p className="mt-3 text-sm leading-7 text-stone-400">
+              سجّل الدخول بحساب الإدارة أو حساب مالك البراند.
+            </p>
+
+            <form onSubmit={signIn} className="mt-8 space-y-4">
+              <label className="block text-sm">
+                البريد الإلكتروني
+                <input
+                  className={`${inputClass} mt-2`}
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  dir="ltr"
+                  autoComplete="username"
+                />
+              </label>
+
+              <label className="block text-sm">
+                كلمة المرور
+                <input
+                  className={`${inputClass} mt-2`}
+                  type="password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  dir="ltr"
+                  autoComplete="current-password"
+                />
+              </label>
+
+              {error && (
+                <p className="rounded-xl bg-red-500/10 p-3 text-sm text-red-300">
+                  {error}
+                </p>
+              )}
+
+              <button
+                disabled={busy}
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-amber-400 px-5 py-3.5 font-bold text-stone-950 transition hover:bg-amber-300 disabled:opacity-60"
+              >
+                {busy ? 'جارٍ تسجيل الدخول…' : 'تسجيل الدخول'}
+                <ArrowRight size={17} />
+              </button>
+            </form>
+
+            <p className="mt-5 text-xs leading-6 text-stone-500">
+              الحسابات تُنشأ من Supabase Auth بواسطة مدير المنصة. لا يوجد
+              تسجيل عام مفتوح.
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const tabs: { id: Tab; label: string; icon: LucideIcon }[] = [
+    { id: 'brands', label: 'البراندات', icon: Store },
+    { id: 'catalog', label: 'الأقسام والخدمات', icon: Layers3 },
+    { id: 'bookings', label: 'الحجوزات', icon: CalendarDays },
+    { id: 'identity', label: 'الهوية والتصميم', icon: Palette },
+    ...(isPlatformAdmin
+      ? [
+          {
+            id: 'approvals' as Tab,
+            label: `طلبات الموافقة (${
+              changeRequests.filter((r) => r.status === 'pending').length
+            })`,
+            icon: ShieldCheck,
+          },
+        ]
+      : []),
+  ];
+
+  return (
+    <div dir="rtl" className="min-h-screen bg-[#f5f2ed] text-stone-900">
+      <header className="sticky top-0 z-30 border-b border-stone-200 bg-white/95 backdrop-blur">
+        <div className="mx-auto flex max-w-[1440px] items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
+          <div className="flex items-center gap-3">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#241820] text-amber-300">
+              <Sparkles size={21} />
+            </div>
+
+            <div>
+              <p className="font-black tracking-wide">ONE STOP SHOP</p>
+              <p className="text-xs text-stone-500">مركز إدارة المنصة</p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <span className="hidden text-xs text-stone-500 sm:block">
+              {session.user.email}
+            </span>
+
+            <span className="rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700">
+              {isPlatformAdmin ? 'مدير المنصة' : 'حساب براند'}
+            </span>
+
+            <button
+              onClick={signOut}
+              className="rounded-xl border border-stone-200 p-2.5 text-stone-600 hover:bg-stone-50"
+              title="تسجيل الخروج"
+            >
+              <LogOut size={17} />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-[1440px] px-4 py-7 sm:px-6 lg:px-8">
+        <div className="mb-7 flex flex-col justify-between gap-4 md:flex-row md:items-end">
+          <div>
+            <p className="text-xs font-bold tracking-[0.2em] text-amber-700">
+              CONTROL CENTER / 01
+            </p>
+
+            <h1 className="mt-2 text-3xl font-black sm:text-4xl">
+              إدارة أعمالك من مكان واحد
+            </h1>
+
+            <p className="mt-2 text-sm text-stone-500">
+              إدارة البراندات، الهوية، الأقسام، الخدمات والحجوزات بصلاحيات
+              منفصلة.
+            </p>
+          </div>
+
+          {isPlatformAdmin && (
+            <button
+              onClick={() => setShowBrandForm(true)}
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#241820] px-5 py-3 text-sm font-bold text-amber-200 shadow-lg hover:bg-[#392633]"
+            >
+              <Plus size={17} />
+              إضافة براند جديد
+            </button>
+          )}
+        </div>
+
+        {error && (
+          <div className="mb-4 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+            <CircleAlert size={18} className="mt-0.5 shrink-0" />
+            {error}
+            <button className="mr-auto" onClick={() => setError('')}>
+              <X size={16} />
+            </button>
+          </div>
+        )}
+
+        {message && (
+          <div className="mb-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
+            <Check size={17} />
+            {message}
+            <button className="mr-auto" onClick={() => setMessage('')}>
+              <X size={16} />
+            </button>
+          </div>
+        )}
+
+        {loading ? (
+          <div className="rounded-2xl bg-white p-10 text-center text-stone-500">
+            <RefreshCw className="mx-auto mb-3 animate-spin" />
+            جارٍ تحميل مساحة العمل…
+          </div>
+        ) : brands.length === 0 ? (
+          <div className={`${panelClass} p-10 text-center`}>
+            <Building2 size={38} className="mx-auto text-stone-300" />
+
+            <h2 className="mt-4 text-xl font-bold">
+              لا توجد براندات مرتبطة بحسابك
+            </h2>
+
+            <p className="mt-2 text-sm text-stone-500">
+              إذا كنت مدير المنصة، أضف بريدك إلى جدول platform_admins من
+              Supabase أولاً. وإذا كنت صاحب براند، اطلب دعوة من مدير المنصة.
+            </p>
+          </div>
+        ) : (
+          <>
+            <section className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              <div className={`${panelClass} p-5`}>
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-stone-500">
+                    البراندات المتاحة لحسابك
+                  </span>
+                  <Store className="text-amber-600" />
+                </div>
+                <p className="mt-3 text-3xl font-black">{brands.length}</p>
+              </div>
+
+              <div className={`${panelClass} p-5`}>
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-stone-500">
+                    الأقسام في البراند المحدد
+                  </span>
+                  <Layers3 className="text-amber-600" />
+                </div>
+                <p className="mt-3 text-3xl font-black">
+                  {categories.length}
+                </p>
+              </div>
+
+              <div className={`${panelClass} p-5`}>
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-stone-500">
+                    الخدمات والمنتجات
+                  </span>
+                  <Sparkles className="text-amber-600" />
+                </div>
+                <p className="mt-3 text-3xl font-black">
+                  {services.length}
+                </p>
+              </div>
+
+              <div className={`${panelClass} p-5`}>
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-stone-500">طلبات الحجز</span>
+                  <CalendarDays className="text-amber-600" />
+                </div>
+                <p className="mt-3 text-3xl font-black">
+                  {bookings.length}
+                </p>
+              </div>
+            </section>
+
+            <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-wrap gap-2">
+                {tabs.map(({ id, label, icon: Icon }) => (
+                  <button
+                    key={id}
+                    onClick={() => setTab(id)}
+                    className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition ${
+                      tab === id
+                        ? 'bg-[#241820] text-amber-200 shadow'
+                        : 'border border-stone-200 bg-white text-stone-600 hover:bg-stone-50'
+                    }`}
+                  >
+                    <Icon size={16} />
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              <label className="flex items-center gap-2 text-sm">
+                <span className="text-stone-500">البراند الحالي</span>
+
+                <select
+                  className={`${inputClass} min-w-48`}
+                  value={selectedBrandId}
+                  onChange={(e) => setSelectedBrandId(e.target.value)}
+                >
+                  {brands.map((brand) => (
+                    <option key={brand.id} value={brand.id}>
+                      {brand.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+
+            {tab === 'brands' && (
+              <section className="grid gap-4 lg:grid-cols-2">
+                {brands.map((brand) => (
+                  <article
+                    key={brand.id}
+                    className={`${panelClass} overflow-hidden`}
+                  >
+                    <div
+                      className="h-2"
+                      style={{
+                        background: brand.theme?.primary ?? '#651b2b',
+                      }}
+                    />
+
+                    <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center">
+                      <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-stone-100 text-2xl font-black text-stone-500">
+                        {brand.logo_url ? (
+                          <img
+                            src={brand.logo_url}
+                            alt=""
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          brand.name.slice(0, 1)
+                        )}
+                      </div>
+
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="text-lg font-black">
+                            {brand.name}
+                          </h3>
+
+                          <span
+                            className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                              brand.status === 'active'
+                                ? 'bg-emerald-50 text-emerald-700'
+                                : 'bg-amber-50 text-amber-700'
+                            }`}
+                          >
+                            {brand.status === 'active'
+                              ? 'نشط'
+                              : brand.status}
+                          </span>
+                        </div>
+
+                        <p className="mt-1 text-xs text-stone-500">
+                          /{brand.slug}{' '}
+                          {brand.industry ? `• ${brand.industry}` : ''}
+                        </p>
+
+                        <p className="mt-2 line-clamp-2 text-sm text-stone-600">
+                          {brand.description || 'لا يوجد وصف بعد.'}
+                        </p>
+                      </div>
+
+                      <div className="flex gap-2">
+                        <button
+                          onClick={() => {
+                            setSelectedBrandId(brand.id);
+                            setTab('identity');
+                          }}
+                          className="rounded-xl border border-stone-200 px-3 py-2 text-xs font-bold hover:bg-stone-50"
+                        >
+                          إدارة البراند
+                        </button>
+
+                        <a
+                          href={`#/brand/${brand.slug}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="rounded-xl bg-amber-100 p-2.5 text-amber-900"
+                          title="فتح الصفحة"
+                        >
+                          <ExternalLink size={16} />
+                        </a>
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </section>
+            )}
+
+            {tab === 'catalog' && (
+              <section className={`${panelClass} p-5 sm:p-6`}>
+                <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-xl font-black">
+                      الأقسام والخدمات
+                    </h2>
+                    <p className="mt-1 text-sm text-stone-500">
+                      كل قسم وخدمة مرتبطان بالبراند المحدد فقط.
+                    </p>
+                  </div>
+
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => setShowCategoryForm(true)}
+                      className="inline-flex items-center gap-2 rounded-xl border border-stone-200 px-3 py-2.5 text-xs font-bold hover:bg-stone-50"
+                    >
+                      <Plus size={15} />
+                      قسم جديد
+                    </button>
+
+                    <button
+                      onClick={() => setShowServiceForm(true)}
+                      disabled={!categories.length}
+                      className="inline-flex items-center gap-2 rounded-xl bg-[#241820] px-3 py-2.5 text-xs font-bold text-amber-200 disabled:opacity-40"
+                    >
+                      <Plus size={15} />
+                      خدمة جديدة
+                    </button>
+                  </div>
+                </div>
+
+                <div className="space-y-4">
+                  {categories.map((cat) => (
+                    <div
+                      key={cat.id}
+                      className="rounded-xl border border-stone-200 p-4"
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div>
+                          <h3 className="font-bold">{cat.name_ar}</h3>
+                          <p className="mt-1 text-xs text-stone-500">
+                            {cat.tagline_ar} •{' '}
+                            {
+                              services.filter(
+                                (s) => s.category_id === cat.id
+                              ).length
+                            }{' '}
+                            خدمة
+                          </p>
+                        </div>
+
+                        <span className="rounded-lg bg-stone-100 px-2 py-1 text-[10px] text-stone-500">
+                          {cat.slug}
+                        </span>
+                      </div>
+
+                      {services.filter(
+                        (s) => s.category_id === cat.id
+                      ).length > 0 && (
+                        <div className="mt-3 divide-y divide-stone-100">
+                          {services
+                            .filter((s) => s.category_id === cat.id)
+                            .map((service) => (
+                              <div
+                                key={service.id}
+                                className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"
+                              >
+                                <span>
+                                  {service.name_ar}
+                                  {service.is_package ? ' · باقة' : ''}
+                                </span>
+
+                                <span className="font-bold text-amber-700">
+                                  {Number(
+                                    service.price_from
+                                  ).toLocaleString('ar-EG')}{' '}
+                                  ج.م
+                                </span>
+                              </div>
+                            ))}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+
+                  {categories.length === 0 && (
+                    <p className="py-10 text-center text-sm text-stone-500">
+                      لا توجد أقسام لهذا البراند بعد. ابدأ بإضافة قسم جديد.
+                    </p>
+                  )}
+                </div>
+              </section>
+            )}
+
+            {tab === 'bookings' && (
+              <section className={`${panelClass} overflow-hidden`}>
+                <div className="border-b border-stone-100 p-5">
+                  <h2 className="text-xl font-black">طلبات الحجز</h2>
+                  <p className="mt-1 text-sm text-stone-500">
+                    آخر 100 طلب للبراند المحدد.
+                  </p>
+                </div>
+
+                {bookings.length ? (
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[760px] text-right text-sm">
+                      <thead className="bg-stone-50 text-xs text-stone-500">
+                        <tr>
+                          <th className="p-4">العميل</th>
+                          <th className="p-4">الهاتف</th>
+                          <th className="p-4">المدينة</th>
+                          <th className="p-4">الموعد</th>
+                          <th className="p-4">الحالة</th>
+                        </tr>
+                      </thead>
+
+                      <tbody className="divide-y divide-stone-100">
+                        {bookings.map((b) => (
+                          <tr key={b.id}>
+                            <td className="p-4 font-bold">
+                              {b.customer_name}
+                            </td>
+
+                            <td className="p-4" dir="ltr">
+                              {b.phone}
+                            </td>
+
+                            <td className="p-4">{b.city || '—'}</td>
+
+                            <td className="p-4">
+                              {b.preferred_date} · {b.preferred_time}
+                            </td>
+
+                            <td className="p-4">
+                              <select
+                                className="rounded-lg border border-stone-200 bg-white px-2 py-1.5 text-xs"
+                                value={b.status}
+                                onChange={(e) =>
+                                  void updateBookingStatus(
+                                    b.id,
+                                    e.target.value
+                                  )
+                                }
+                              >
+                                <option value="pending">قيد المراجعة</option>
+                                <option value="confirmed">مؤكد</option>
+                                <option value="completed">مكتمل</option>
+                                <option value="cancelled">ملغي</option>
+                              </select>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <p className="p-10 text-center text-sm text-stone-500">
+                    لا توجد حجوزات لهذا البراند حتى الآن.
+                  </p>
+                )}
+              </section>
+            )}
+
+            {tab === 'identity' && selectedBrand && (
+              <section className={`${panelClass} p-5 sm:p-7`}>
+                <div className="mb-6">
+                  <h2 className="text-xl font-black">
+                    هوية وتصميم البراند
+                  </h2>
+                  <p className="mt-1 text-sm text-stone-500">
+                    تعديل بيانات الاتصال والشعار والألوان الأساسية. التغييرات
+                    تخص هذا البراند فقط.
+                  </p>
+                </div>
+
+                <form
+                  onSubmit={saveBrand}
+                  className="grid gap-4 md:grid-cols-2"
+                >
+                  <label className="text-sm font-bold">
+                    اسم البراند
+                    <input
+                      className={`${inputClass} mt-2`}
+                      required
+                      value={editForm.name}
+                      onChange={(e) =>
+                        setEditForm({
+                          ...editForm,
+                          name: e.target.value,
+                        })
+                      }
+                    />
+                  </label>
+
+                  <label className="text-sm font-bold">
+                    النشاط
+                    <input
+                      className={`${inputClass} mt-2`}
+                      value={editForm.industry}
+                      onChange={(e) =>
+                        setEditForm({
+                          ...editForm,
+                          industry: e.target.value,
+                        })
+                      }
+                    />
+                  </label>
+
+                  <label className="text-sm font-bold md:col-span-2">
+                    وصف البراند
+                    <textarea
+                      className={`${inputClass} mt-2 min-h-24`}
+                      value={editForm.description}
+                      onChange={(e) =>
+                        setEditForm({
+                          ...editForm,
+                          description: e.target.value,
+                        })
+                      }
+                    />
+                  </label>
+
+                  <label className="text-sm font-bold">
+                    رقم الهاتف
+                    <input
+                      className={`${inputClass} mt-2`}
+                      dir="ltr"
+                      value={editForm.phone}
+                      onChange={(e) =>
+                        setEditForm({
+                          ...editForm,
+                          phone: e.target.value,
+                        })
+                      }
+                    />
+                  </label>
+
+                  <label className="text-sm font-bold">
+                    واتساب
+                    <input
+                      className={`${inputClass} mt-2`}
+                      dir="ltr"
+                      value={editForm.whatsapp}
+                      onChange={(e) =>
+                        setEditForm({
+                          ...editForm,
+                          whatsapp: e.target.value,
+                        })
+                      }
+                    />
+                  </label>
+
+                  <label className="text-sm font-bold">
+                    رابط الشعار
+                    <input
+                      className={`${inputClass} mt-2`}
+                      dir="ltr"
+                      placeholder="https://..."
+                      value={editForm.logo_url}
+                      onChange={(e) =>
+                        setEditForm({
+                          ...editForm,
+                          logo_url: e.target.value,
+                        })
+                      }
+                    />
+                  </label>
+
+                  <label className="text-sm font-bold">
+                    رابط صورة الغلاف
+                    <input
+                      className={`${inputClass} mt-2`}
+                      dir="ltr"
+                      placeholder="https://..."
+                      value={editForm.cover_url}
+                      onChange={(e) =>
+                        setEditForm({
+                          ...editForm,
+                          cover_url: e.target.value,
+                        })
+                      }
+                    />
+                  </label>
+
+                  <label className="text-sm font-bold">
+                    Facebook
+                    <input
+                      className={`${inputClass} mt-2`}
+                      dir="ltr"
+                      value={editForm.facebook}
+                      onChange={(e) =>
+                        setEditForm({
+                          ...editForm,
+                          facebook: e.target.value,
+                        })
+                      }
+                    />
+                  </label>
+
+                  <label className="text-sm font-bold">
+                    Instagram
+                    <input
+                      className={`${inputClass} mt-2`}
+                      dir="ltr"
+                      value={editForm.instagram}
+                      onChange={(e) =>
+                        setEditForm({
+                          ...editForm,
+                          instagram: e.target.value,
+                        })
+                      }
+                    />
+                  </label>
+
+                  <label className="text-sm font-bold">
+                    TikTok
+                    <input
+                      className={`${inputClass} mt-2`}
+                      dir="ltr"
+                      value={editForm.tiktok}
+                      onChange={(e) =>
+                        setEditForm({
+                          ...editForm,
+                          tiktok: e.target.value,
+                        })
+                      }
+                    />
+                  </label>
+
+                  <label className="text-sm font-bold">
+                    اللون الرئيسي
+                    <div className="mt-2 flex items-center gap-3">
+                      <input
+                        type="color"
+                        className="h-11 w-14 rounded-lg border border-stone-200 bg-white p-1"
+                        value={editForm.primary}
+                        onChange={(e) =>
+                          setEditForm({
+                            ...editForm,
+                            primary: e.target.value,
+                          })
+                        }
+                      />
+                      <input
+                        className={inputClass}
+                        dir="ltr"
+                        value={editForm.primary}
+                        onChange={(e) =>
+                          setEditForm({
+                            ...editForm,
+                            primary: e.target.value,
+                          })
+                        }
+                      />
+                    </div>
+                  </label>
+
+                  <label className="text-sm font-bold">
+                    اللون المميز
+                    <div className="mt-2 flex items-center gap-3">
+                      <input
+                        type="color"
+                        className="h-11 w-14 rounded-lg border border-stone-200 bg-white p-1"
+                        value={editForm.secondary}
+                        onChange={(e) =>
+                          setEditForm({
+                            ...editForm,
+                            secondary: e.target.value,
+                          })
+                        }
+                      />
+                      <input
+                        className={inputClass}
+                        dir="ltr"
+                        value={editForm.secondary}
+                        onChange={(e) =>
+                          setEditForm({
+                            ...editForm,
+                            secondary: e.target.value,
+                          })
+                        }
+                      />
+                    </div>
+                  </label>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 md:col-span-2">
+                    <div className="flex items-center gap-2 text-xs text-stone-500">
+                      <span
+                        className="h-5 w-5 rounded-full"
+                        style={{ background: editForm.primary }}
+                      />
+                      <span
+                        className="h-5 w-5 rounded-full"
+                        style={{ background: editForm.secondary }}
+                      />
+                      معاينة ألوان الهوية
+                    </div>
+
+                    <button
+                      disabled={busy}
+                      className="inline-flex items-center gap-2 rounded-xl bg-[#241820] px-5 py-3 text-sm font-bold text-amber-200 disabled:opacity-50"
+                    >
+                      <Save size={16} />
+                      حفظ التعديلات
+                    </button>
+                  </div>
+                </form>
+              </section>
+            )}
+
+            {tab === 'approvals' && isPlatformAdmin && (
+              <section className={`${panelClass} p-5 sm:p-6`}>
+                <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-xl font-black">
+                      طلبات تعديل البراندات
+                    </h2>
+                    <p className="mt-1 text-sm text-stone-500">
+                      لا يتم تنفيذ أي تعديل إلا بعد موافقتك.
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => void loadChangeRequests()}
+                    className="rounded-xl border border-stone-200 px-4 py-2 text-sm font-bold hover:bg-stone-50"
+                  >
+                    <RefreshCw size={15} className="mr-2 inline" />
+                    تحديث الطلبات
+                  </button>
+                </div>
+
+                {changeRequests.length === 0 ? (
+                  <div className="rounded-xl bg-stone-50 p-10 text-center">
+                    <ShieldCheck
+                      size={32}
+                      className="mx-auto mb-3 text-stone-400"
+                    />
+                    <p className="font-bold">لا توجد طلبات حتى الآن</p>
+                    <p className="mt-1 text-sm text-stone-500">
+                      ستظهر هنا طلبات التعديل التي يرسلها أصحاب البراندات.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {changeRequests.map((request) => {
+                      const brand = brands.find(
+                        (item) => item.id === request.brand_id
+                      );
+
+                      return (
+                        <article
+                          key={request.id}
+                          className="rounded-2xl border border-stone-200 p-4 sm:p-5"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                              <h3 className="font-black">
+                                {brand?.name ?? 'براند غير معروف'}
+                              </h3>
+
+                              <p className="mt-1 text-xs text-stone-500">
+                                {request.target_table} · {request.action}
+                              </p>
+                            </div>
+
+                            <span
+                              className={`rounded-full px-3 py-1 text-xs font-bold ${
+                                request.status === 'pending'
+                                  ? 'bg-amber-100 text-amber-800'
+                                  : request.status === 'approved'
+                                    ? 'bg-emerald-100 text-emerald-800'
+                                    : 'bg-red-100 text-red-800'
+                              }`}
+                            >
+                              {request.status === 'pending'
+                                ? 'بانتظار الموافقة'
+                                : request.status === 'approved'
+                                  ? 'تمت الموافقة'
+                                  : 'مرفوض'}
+                            </span>
+                          </div>
+
+                          <p className="mt-3 text-xs text-stone-500">
+                            تاريخ الطلب:{' '}
+                            {new Date(
+                              request.requested_at
+                            ).toLocaleString('ar-EG')}
+                          </p>
+
+                          <div className="mt-4 rounded-xl bg-stone-50 p-3">
+                            <p className="mb-2 text-sm font-bold">
+                              البيانات المقترحة:
+                            </p>
+
+                            <pre
+                              className="max-h-64 overflow-auto whitespace-pre-wrap break-words text-xs leading-6 text-stone-700"
+                              dir="auto"
+                            >
+                              {JSON.stringify(request.payload, null, 2)}
+                            </pre>
+                          </div>
+
+                          {request.admin_note && (
+                            <p className="mt-3 text-sm text-stone-600">
+                              ملاحظات الإدارة: {request.admin_note}
+                            </p>
+                          )}
+
+                          {request.status === 'pending' && (
+                            <div className="mt-4 flex flex-wrap gap-2">
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() =>
+                                  void reviewChangeRequest(
+                                    request.id,
+                                    'approve'
+                                  )
+                                }
+                                className="rounded-xl bg-emerald-700 px-5 py-2.5 text-sm font-bold text-white disabled:opacity-50"
+                              >
+                                <Check size={15} className="mr-1 inline" />
+                                موافقة وتنفيذ
+                              </button>
+
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() =>
+                                  void reviewChangeRequest(
+                                    request.id,
+                                    'reject'
+                                  )
+                                }
+                                className="rounded-xl bg-red-700 px-5 py-2.5 text-sm font-bold text-white disabled:opacity-50"
+                              >
+                                <X size={15} className="mr-1 inline" />
+                                رفض الطلب
+                              </button>
+                            </div>
+                          )}
+                        </article>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+            )}
+          </>
+        )}
+      </main>
+
+      {showBrandForm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/60 p-4">
+          <form
+            onSubmit={createBrand}
+            className="my-8 w-full max-w-2xl rounded-3xl bg-white p-6 shadow-2xl sm:p-8"
+          >
+            <div className="mb-6 flex items-center justify-between">
+              <div>
+                <h2 className="text-2xl font-black">إضافة براند جديد</h2>
+                <p className="mt-1 text-sm text-stone-500">
+                  سيتم إنشاء مساحة مستقلة له داخل المنصة.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowBrandForm(false)}
+                className="rounded-xl border border-stone-200 p-2"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="text-sm font-bold">
+                اسم البراند *
+                <input
+                  required
+                  className={`${inputClass} mt-2`}
+                  value={brandForm.name}
+                  onChange={(e) =>
+                    setBrandForm({
+                      ...brandForm,
+                      name: e.target.value,
+                      slug:
+                        brandForm.slug ||
+                        e.target.value
+                          .toLowerCase()
+                          .replace(/[^a-z0-9]+/g, '-'),
+                    })
+                  }
+                />
+              </label>
+
+              <label className="text-sm font-bold">
+                الرابط المختصر (slug) *
+                <input
+                  required
+                  className={`${inputClass} mt-2`}
+                  dir="ltr"
+                  placeholder="brand-name"
+                  value={brandForm.slug}
+                  onChange={(e) =>
+                    setBrandForm({
+                      ...brandForm,
+                      slug: e.target.value,
+                    })
+                  }
+                />
+              </label>
+
+              <label className="text-sm font-bold">
+                النشاط
+                <input
+                  className={`${inputClass} mt-2`}
+                  value={brandForm.industry}
+                  onChange={(e) =>
+                    setBrandForm({
+                      ...brandForm,
+                      industry: e.target.value,
+                    })
+                  }
+                />
+              </label>
+
+              <label className="text-sm font-bold">
+                الهاتف
+                <input
+                  className={`${inputClass} mt-2`}
+                  dir="ltr"
+                  value={brandForm.phone}
+                  onChange={(e) =>
+                    setBrandForm({
+                      ...brandForm,
+                      phone: e.target.value,
+                    })
+                  }
+                />
+              </label>
+
+              <label className="text-sm font-bold">
+                واتساب
+                <input
+                  className={`${inputClass} mt-2`}
+                  dir="ltr"
+                  value={brandForm.whatsapp}
+                  onChange={(e) =>
+                    setBrandForm({
+                      ...brandForm,
+                      whatsapp: e.target.value,
+                    })
+                  }
+                />
+              </label>
+
+              <label className="text-sm font-bold">
+                رابط الشعار
+                <input
+                  className={`${inputClass} mt-2`}
+                  dir="ltr"
+                  value={brandForm.logo_url}
+                  onChange={(e) =>
+                    setBrandForm({
+                      ...brandForm,
+                      logo_url: e.target.value,
+                    })
+                  }
+                />
+              </label>
+
+              <label className="text-sm font-bold">
+                Facebook
+                <input
+                  className={`${inputClass} mt-2`}
+                  dir="ltr"
+                  value={brandForm.facebook}
+                  onChange={(e) =>
+                    setBrandForm({
+                      ...brandForm,
+                      facebook: e.target.value,
+                    })
+                  }
+                />
+              </label>
+
+              <label className="text-sm font-bold">
+                Instagram
+                <input
+                  className={`${inputClass} mt-2`}
+                  dir="ltr"
+                  value={brandForm.instagram}
+                  onChange={(e) =>
+                    setBrandForm({
+                      ...brandForm,
+                      instagram: e.target.value,
+                    })
+                  }
+                />
+              </label>
+
+              <label className="text-sm font-bold">
+                TikTok
+                <input
+                  className={`${inputClass} mt-2`}
+                  dir="ltr"
+                  value={brandForm.tiktok}
+                  onChange={(e) =>
+                    setBrandForm({
+                      ...brandForm,
+                      tiktok: e.target.value,
+                    })
+                  }
+                />
+              </label>
+
+              <label className="text-sm font-bold sm:col-span-2">
+                الوصف
+                <textarea
+                  className={`${inputClass} mt-2 min-h-20`}
+                  value={brandForm.description}
+                  onChange={(e) =>
+                    setBrandForm({
+                      ...brandForm,
+                      description: e.target.value,
+                    })
+                  }
+                />
+              </label>
+
+              <label className="text-sm font-bold">
+                اللون الرئيسي
+                <input
+                  type="color"
+                  className={`${inputClass} mt-2 h-12 p-1`}
+                  value={brandForm.primary}
+                  onChange={(e) =>
+                    setBrandForm({
+                      ...brandForm,
+                      primary: e.target.value,
+                    })
+                  }
+                />
+              </label>
+
+              <label className="text-sm font-bold">
+                اللون المميز
+                <input
+                  type="color"
+                  className={`${inputClass} mt-2 h-12 p-1`}
+                  value={brandForm.secondary}
+                  onChange={(e) =>
+                    setBrandForm({
+                      ...brandForm,
+                      secondary: e.target.value,
+                    })
+                  }
+                />
+              </label>
+            </div>
+
+            <div className="mt-7 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowBrandForm(false)}
+                className="rounded-xl border border-stone-200 px-5 py-3 text-sm font-bold"
+              >
+                إلغاء
+              </button>
+
+              <button
+                disabled={busy}
+                className="rounded-xl bg-[#241820] px-5 py-3 text-sm font-bold text-amber-200 disabled:opacity-50"
+              >
+                إنشاء البراند
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {showCategoryForm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <form
+            onSubmit={addCategory}
+            className="w-full max-w-lg rounded-3xl bg-white p-6"
+          >
+            <div className="mb-5 flex justify-between">
+              <h2 className="text-xl font-black">إضافة قسم</h2>
+              <button
+                type="button"
+                onClick={() => setShowCategoryForm(false)}
+              >
+                <X />
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <input
+                required
+                className={inputClass}
+                placeholder="اسم القسم"
+                value={categoryForm.name_ar}
+                onChange={(e) =>
+                  setCategoryForm({
+                    ...categoryForm,
+                    name_ar: e.target.value,
+                  })
+                }
+              />
+
+              <input
+                required
+                className={inputClass}
+                placeholder="رابط القسم بالإنجليزية مثل hair-care"
+                dir="ltr"
+                value={categoryForm.slug}
+                onChange={(e) =>
+                  setCategoryForm({
+                    ...categoryForm,
+                    slug: e.target.value,
+                  })
+                }
+              />
+
+              <input
+                className={inputClass}
+                placeholder="عبارة تعريفية قصيرة"
+                value={categoryForm.tagline_ar}
+                onChange={(e) =>
+                  setCategoryForm({
+                    ...categoryForm,
+                    tagline_ar: e.target.value,
+                  })
+                }
+              />
+
+              <textarea
+                className={`${inputClass} min-h-24`}
+                placeholder="وصف القسم"
+                value={categoryForm.description_ar}
+                onChange={(e) =>
+                  setCategoryForm({
+                    ...categoryForm,
+                    description_ar: e.target.value,
+                  })
+                }
+              />
+            </div>
+
+            <button
+              disabled={busy}
+              className="mt-5 w-full rounded-xl bg-[#241820] px-5 py-3 font-bold text-amber-200"
+            >
+              حفظ القسم
+            </button>
+          </form>
+        </div>
+      )}
+
+      {showServiceForm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <form
+            onSubmit={addService}
+            className="w-full max-w-lg rounded-3xl bg-white p-6"
+          >
+            <div className="mb-5 flex justify-between">
+              <h2 className="text-xl font-black">
+                إضافة خدمة أو منتج
+              </h2>
+
+              <button
+                type="button"
+                onClick={() => setShowServiceForm(false)}
+              >
+                <X />
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <select
+                required
+                className={inputClass}
+                value={serviceForm.category_id}
+                onChange={(e) =>
+                  setServiceForm({
+                    ...serviceForm,
+                    category_id: e.target.value,
+                  })
+                }
+              >
+                <option value="">اختر القسم</option>
+
+                {categories.map((cat) => (
+                  <option key={cat.id} value={cat.id}>
+                    {cat.name_ar}
+                  </option>
+                ))}
+              </select>
+
+              <input
+                required
+                className={inputClass}
+                placeholder="اسم الخدمة أو المنتج"
+                value={serviceForm.name_ar}
+                onChange={(e) =>
+                  setServiceForm({
+                    ...serviceForm,
+                    name_ar: e.target.value,
+                  })
+                }
+              />
+
+              <textarea
+                className={`${inputClass} min-h-20`}
+                placeholder="وصف الخدمة"
+                value={serviceForm.description_ar}
+                onChange={(e) =>
+                  setServiceForm({
+                    ...serviceForm,
+                    description_ar: e.target.value,
+                  })
+                }
+              />
+
+              <div className="grid grid-cols-2 gap-3">
+                <input
+                  required
+                  min="0"
+                  type="number"
+                  step="0.01"
+                  className={inputClass}
+                  placeholder="السعر بالجنيه"
+                  value={serviceForm.price_from}
+                  onChange={(e) =>
+                    setServiceForm({
+                      ...serviceForm,
+                      price_from: e.target.value,
+                    })
+                  }
+                />
+
+                <input
+                  min="0"
+                  type="number"
+                  className={inputClass}
+                  placeholder="المدة بالدقائق"
+                  value={serviceForm.duration_minutes}
+                  onChange={(e) =>
+                    setServiceForm({
+                      ...serviceForm,
+                      duration_minutes: e.target.value,
+                    })
+                  }
+                />
+              </div>
+
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={serviceForm.is_package}
+                  onChange={(e) =>
+                    setServiceForm({
+                      ...serviceForm,
+                      is_package: e.target.checked,
+                    })
+                  }
+                />
+                هذه الخدمة باقة
+              </label>
+            </div>
+
+            <button
+              disabled={busy}
+              className="mt-5 w-full rounded-xl bg-[#241820] px-5 py-3 font-bold text-amber-200"
+            >
+              حفظ الخدمة
+            </button>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}

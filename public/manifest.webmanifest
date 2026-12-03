@@ -1,0 +1,19 @@
+{
+  "name": "ون ستوب شوب | ONE STOP SHOP",
+  "short_name": "ون ستوب شوب",
+  "description": "منصة حجز الخدمات الفاخرة: صالونات، حمامات، مكياج، تصوير، سيارات أفراح وإكسسوارات",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#2b070d",
+  "theme_color": "#2b070d",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
