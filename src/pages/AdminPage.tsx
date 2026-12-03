@@ -78,6 +78,8 @@ export default function AdminPage() {
   const [session, setSession] = useState<Session | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [resetBusy, setResetBusy] = useState(false);
+  const [resetMessage, setResetMessage] = useState('');
   const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
   const [brandAccess, setBrandAccess] = useState<Record<string, Record<string, boolean>>>({});
   const [brands, setBrands] = useState<Brand[]>([]);
@@ -441,6 +443,22 @@ export default function AdminPage() {
     if (authError) setError(authError.message);
 
     setBusy(false);
+  };
+
+  const sendPasswordReset = async () => {
+    if (!email.trim()) {
+      setError('اكتب البريد الإلكتروني أولاً لإرسال رابط تعيين كلمة المرور.');
+      return;
+    }
+    setResetBusy(true);
+    setError('');
+    setResetMessage('');
+    const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+      redirectTo: `${window.location.origin}/auth/callback`,
+    });
+    if (resetError) setError(resetError.message);
+    else setResetMessage('تم إرسال رابط تعيين كلمة المرور إلى بريدك الإلكتروني. افتح الرابط من نفس الجهاز لإكمال العملية.');
+    setResetBusy(false);
   };
 
   const createBrand = async (event: FormEvent) => {
@@ -965,6 +983,12 @@ export default function AdminPage() {
                 {busy ? 'جارٍ تسجيل الدخول…' : 'تسجيل الدخول'}
                 <ArrowRight size={17} />
               </button>
+              <div className="flex flex-col items-center gap-2">
+                <button type="button" onClick={() => void sendPasswordReset()} disabled={resetBusy} className="text-sm font-bold text-amber-300 underline underline-offset-4 disabled:opacity-50">
+                  {resetBusy ? 'جارٍ إرسال الرابط…' : 'نسيت كلمة المرور؟ إرسال رابط تعيين جديد'}
+                </button>
+                {resetMessage && <p className="rounded-xl bg-emerald-500/10 p-3 text-center text-xs leading-6 text-emerald-200">{resetMessage}</p>}
+              </div>
             </form>
 
             <p className="mt-5 text-xs leading-6 text-stone-500">
