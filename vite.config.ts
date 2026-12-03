@@ -4,7 +4,7 @@ import { fileURLToPath, URL } from 'node:url';
 
 // https://vitejs.dev/config/
 export default defineConfig({
-  base: '/one-stop-shop-multibrand/',
+  base: process.env.GITHUB_ACTIONS ? '/one-stop-shop-multibrand/' : '/',
   plugins: [react()],
   resolve: {
     alias: {
