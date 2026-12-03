@@ -110,3 +110,43 @@ comment on column public.brand_members.permissions is
   'Per-brand permission switches: brand.view, brand.settings, catalog.view, catalog.manage, bookings.view, bookings.manage, reports.view, team.manage.';
 comment on column public.brand_members.is_active is
   'False disables this user membership for the specific brand without deleting the Auth account.';
+
+-- Aggregate-only reports: users with reports.view can see totals without
+-- gaining access to individual customer booking records.
+create or replace function public.get_brand_report_summary(target_brand uuid)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  summary jsonb;
+begin
+  if not public.is_platform_admin() and not exists (
+    select 1
+    from public.brand_members bm
+    where bm.brand_id = target_brand
+      and bm.user_id = (select auth.uid())
+      and bm.is_active = true
+      and coalesce((bm.permissions ->> 'reports.view')::boolean, false)
+  ) then
+    raise exception 'ليس لديك صلاحية مشاهدة تقارير هذا البراند.';
+  end if;
+
+  select jsonb_build_object(
+    'bookings_total', (select count(*) from public.bookings where brand_id = target_brand),
+    'bookings_pending', (select count(*) from public.bookings where brand_id = target_brand and status = 'pending'),
+    'bookings_confirmed', (select count(*) from public.bookings where brand_id = target_brand and status = 'confirmed'),
+    'bookings_completed', (select count(*) from public.bookings where brand_id = target_brand and status = 'completed'),
+    'bookings_cancelled', (select count(*) from public.bookings where brand_id = target_brand and status = 'cancelled'),
+    'categories_total', (select count(*) from public.categories where brand_id = target_brand),
+    'services_total', (select count(*) from public.services where brand_id = target_brand)
+  ) into summary;
+
+  return summary;
+end;
+$$;
+
+revoke all on function public.get_brand_report_summary(uuid) from public;
+grant execute on function public.get_brand_report_summary(uuid) to authenticated;
