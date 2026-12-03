@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { FormEvent } from 'react';
 import { LockKeyhole, ShieldCheck } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 
@@ -31,7 +32,7 @@ export default function AuthCallbackPage() {
     return () => { alive = false; listener.subscription.unsubscribe(); };
   }, []);
 
-  const savePassword = async (event: React.FormEvent) => {
+  const savePassword = async (event: FormEvent) => {
     event.preventDefault();
     setError('');
     setMessage('');
