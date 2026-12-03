@@ -214,7 +214,7 @@ Deno.serve(async (req) => {
       if (membershipError) throw membershipError;
       if (!membership) return json({ error: 'المستخدم غير مرتبط بهذا البراند.' }, 403);
 
-      const siteUrl = (Deno.env.get('SITE_URL') ?? 'https://ahmedmedhat5911-max.github.io/one-stop-shop-multibrand').replace(/\/$/, '');
+      const siteUrl = 'https://ahmedmedhat5911-max.github.io/one-stop-shop-multibrand';
       const redirectTo = `${siteUrl}/#/admin`;
 
       if (!targetUser.email_confirmed_at) {
