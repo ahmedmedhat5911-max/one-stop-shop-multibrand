@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { Mail, RefreshCw, ShieldCheck, Trash2, UserPlus, Users } from 'lucide-react';
+import { Building2, Mail, RefreshCw, ShieldCheck, Trash2, UserPlus, Users } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import type { Brand } from '@/lib/types';
 
@@ -8,6 +8,7 @@ type PermissionKey = 'brand.view' | 'brand.settings' | 'catalog.view' | 'catalog
 type Member = {
   id: string; user_id: string; email: string; role: 'owner' | 'admin' | 'editor' | 'viewer';
   permissions: Record<PermissionKey, boolean>; is_active: boolean; email_confirmed: boolean;
+  brand_access_count?: number; total_permission_count?: number; current_brand_permission_count?: number;
 };
 const permissionLabels: { key: PermissionKey; label: string }[] = [
   { key: 'brand.view', label: 'مشاهدة بيانات البراند' },
@@ -31,6 +32,9 @@ export default function UserManagementPanel({ brands, isPlatformAdmin = false }:
   const [message, setMessage] = useState('');
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<Member | null>(null);
+  const [brandEditorMember, setBrandEditorMember] = useState<Member | null>(null);
+  const [memberBrandIds, setMemberBrandIds] = useState<string[]>([]);
+  const [loadingMemberBrands, setLoadingMemberBrands] = useState(false);
   const [form, setForm] = useState({ full_name: '', email: '', role: 'viewer' as Member['role'], permissions: emptyPermissions() });
 
   const call = async (payload: Record<string, unknown>) => {
@@ -143,6 +147,38 @@ export default function UserManagementPanel({ brands, isPlatformAdmin = false }:
     finally { setBusy(false); }
   };
 
+  const openBrandAccess = async (member: Member) => {
+    setBrandEditorMember(member);
+    setMemberBrandIds([]);
+    setLoadingMemberBrands(true);
+    setError('');
+    try {
+      const data = await call({ action: 'list_user_brands', user_id: member.user_id });
+      setMemberBrandIds((data.memberships ?? []).map((item: { brand_id: string }) => item.brand_id));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'تعذر تحميل براندات المستخدم.');
+      setBrandEditorMember(null);
+    } finally { setLoadingMemberBrands(false); }
+  };
+
+  const saveBrandAccess = async () => {
+    if (!brandEditorMember) return;
+    setBusy(true); setError(''); setMessage('');
+    try {
+      const data = await call({
+        action: 'sync_user_brands',
+        user_id: brandEditorMember.user_id,
+        brand_ids: memberBrandIds,
+        role: brandEditorMember.role,
+        permissions: brandEditorMember.permissions,
+      });
+      setMessage(`تم تحديث براندات المستخدم. أصبح لديه وصول إلى ${data.assigned_count} براند.`);
+      setBrandEditorMember(null);
+      await load();
+    } catch (err) { setError(err instanceof Error ? err.message : 'تعذر حفظ براندات المستخدم.'); }
+    finally { setBusy(false); }
+  };
+
   return <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm sm:p-6">
     <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
       <div><h2 className="text-xl font-black">إدارة المستخدمين والصلاحيات</h2><p className="mt-1 text-sm text-stone-500">أنشئ حسابات العملاء واربط كل حساب بالبراند وحدد ما يستطيع الوصول إليه.</p></div>
@@ -155,7 +191,8 @@ export default function UserManagementPanel({ brands, isPlatformAdmin = false }:
     </div>
     {error && <p className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
     {message && <p className="mb-4 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{message}</p>}
-    {loading ? <div className="p-10 text-center text-stone-500"><RefreshCw className="mx-auto mb-2 animate-spin"/>جارٍ تحميل المستخدمين…</div> : members.length === 0 ? <div className="rounded-xl bg-stone-50 p-10 text-center"><Users className="mx-auto mb-3 text-stone-400"/><p className="font-bold">لا يوجد مستخدمون لهذا البراند</p><p className="mt-1 text-sm text-stone-500">ابدأ بإضافة أول مستخدم وإرسال دعوته إلى البريد الإلكتروني.</p></div> : <div className="space-y-3">{members.map(member=><article key={member.user_id} className="flex flex-col gap-3 rounded-xl border border-stone-200 p-4 sm:flex-row sm:items-center"><div className="flex min-w-0 flex-1 items-center gap-3"><div className="flex h-11 w-11 items-center justify-center rounded-full bg-amber-50 text-amber-700"><Mail size={18}/></div><div className="min-w-0"><p className="truncate font-bold" dir="ltr">{member.email}</p><p className="mt-1 text-xs text-stone-500">{({owner:'مالك',admin:'مدير',editor:'محرر',viewer:'مشاهد'})[member.role]} · {member.email_confirmed ? 'البريد مؤكد' : 'بانتظار تأكيد البريد'}</p></div></div><span className={'rounded-full px-3 py-1 text-xs font-bold '+(member.is_active?'bg-emerald-50 text-emerald-700':'bg-red-50 text-red-700')}>{member.is_active?'نشط':'موقوف'}</span><div className="flex flex-wrap gap-2">{(isPlatformAdmin || !['owner','admin'].includes(member.role)) && <><button type="button" onClick={()=>editMember(member)} className="rounded-lg border px-3 py-2 text-xs font-bold">الصلاحيات</button><button type="button" onClick={()=>void resend(member)} disabled={busy} className="rounded-lg border px-3 py-2 text-xs font-bold">إعادة إرسال رابط التفعيل / تعيين كلمة المرور</button><button type="button" onClick={()=>void toggleActive(member)} disabled={busy} className="rounded-lg border border-red-200 px-3 py-2 text-xs font-bold text-red-700">{member.is_active?'إيقاف الوصول':'إعادة التفعيل'}</button><button type="button" onClick={()=>void removeMember(member)} disabled={busy} className="inline-flex items-center gap-1 rounded-lg border border-red-300 px-3 py-2 text-xs font-bold text-red-800"><Trash2 size={14}/> إزالة من البراند</button></>}</div></article>)}</div>}
+    {loading ? <div className="p-10 text-center text-stone-500"><RefreshCw className="mx-auto mb-2 animate-spin"/>جارٍ تحميل المستخدمين…</div> : members.length === 0 ? <div className="rounded-xl bg-stone-50 p-10 text-center"><Users className="mx-auto mb-3 text-stone-400"/><p className="font-bold">لا يوجد مستخدمون لهذا البراند</p><p className="mt-1 text-sm text-stone-500">ابدأ بإضافة أول مستخدم وإرسال دعوته إلى البريد الإلكتروني.</p></div> : <div className="space-y-3">{members.map(member=><article key={member.user_id} className="flex flex-col gap-3 rounded-xl border border-stone-200 p-4 sm:flex-row sm:items-center"><div className="flex min-w-0 flex-1 items-center gap-3"><div className="flex h-11 w-11 items-center justify-center rounded-full bg-amber-50 text-amber-700"><Mail size={18}/></div><div className="min-w-0"><p className="truncate font-bold" dir="ltr">{member.email}</p><p className="mt-1 text-xs text-stone-500">{({owner:'مالك',admin:'مدير',editor:'محرر',viewer:'مشاهد'})[member.role]} · {member.email_confirmed ? 'البريد مؤكد' : 'بانتظار تأكيد البريد'}</p><p className="mt-1 text-xs font-semibold text-amber-800">متحكم في {member.brand_access_count ?? 1} براند · {member.current_brand_permission_count ?? Object.values(member.permissions ?? {}).filter(Boolean).length} من {permissionLabels.length} صلاحيات في البراند الحالي</p></div></div><span className={'rounded-full px-3 py-1 text-xs font-bold '+(member.is_active?'bg-emerald-50 text-emerald-700':'bg-red-50 text-red-700')}>{member.is_active?'نشط':'موقوف'}</span><div className="flex flex-wrap gap-2">{isPlatformAdmin && <button type="button" onClick={()=>void openBrandAccess(member)} disabled={busy} className="inline-flex items-center gap-1 rounded-lg border border-amber-300 px-3 py-2 text-xs font-bold text-amber-900"><Building2 size={14}/> تحديد البراندات</button>}{(isPlatformAdmin || !['owner','admin'].includes(member.role)) && <><button type="button" onClick={()=>editMember(member)} className="rounded-lg border px-3 py-2 text-xs font-bold">الصلاحيات</button><button type="button" onClick={()=>void resend(member)} disabled={busy} className="rounded-lg border px-3 py-2 text-xs font-bold">إعادة إرسال رابط التفعيل / تعيين كلمة المرور</button><button type="button" onClick={()=>void toggleActive(member)} disabled={busy} className="rounded-lg border border-red-200 px-3 py-2 text-xs font-bold text-red-700">{member.is_active?'إيقاف الوصول':'إعادة التفعيل'}</button><button type="button" onClick={()=>void removeMember(member)} disabled={busy} className="inline-flex items-center gap-1 rounded-lg border border-red-300 px-3 py-2 text-xs font-bold text-red-800"><Trash2 size={14}/> إزالة من البراند</button></>}</div></article>)}</div>}
+    {brandEditorMember && <div className="fixed inset-0 z-[80] flex items-center justify-center overflow-y-auto bg-black/60 p-4"><section className="my-6 max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl"><div className="mb-4 flex items-center justify-between"><div><h3 className="text-xl font-black">تحديد البراندات المسموح بها</h3><p className="mt-1 text-sm text-stone-500" dir="ltr">{brandEditorMember.email}</p></div><button type="button" onClick={()=>setBrandEditorMember(null)} className="rounded-lg border p-2">×</button></div><div className="mb-4 rounded-xl bg-amber-50 p-3 text-sm font-bold text-amber-900">محدد حاليًا: {memberBrandIds.length} من {brands.length} براند</div>{loadingMemberBrands ? <div className="p-8 text-center text-stone-500"><RefreshCw className="mx-auto mb-2 animate-spin"/>جارٍ تحميل البراندات…</div> : <div className="max-h-[48vh] space-y-2 overflow-y-auto">{brands.map(brand=><label key={brand.id} className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-stone-200 p-3 hover:bg-stone-50"><span className="font-semibold">{brand.name}</span><input type="checkbox" className="h-5 w-5 accent-amber-700" checked={memberBrandIds.includes(brand.id)} onChange={e=>setMemberBrandIds(current=>e.target.checked?[...current,brand.id]:current.filter(id=>id!==brand.id))}/></label>)}</div>}<p className="mt-4 text-xs leading-6 text-stone-500">إلغاء التحديد يزيل وصول المستخدم إلى البراند فقط، ولا يحذف حسابه. الصلاحيات الحالية لكل براند تظل كما هي؛ وأي براند جديد سيُضاف بنفس دور وصلاحيات البراند الحالي.</p><div className="mt-5 flex gap-2"><button type="button" disabled={busy||loadingMemberBrands} onClick={()=>void saveBrandAccess()} className="flex-1 rounded-xl bg-[#241820] px-4 py-3 font-bold text-amber-200 disabled:opacity-50">{busy?'جارٍ الحفظ…':'حفظ البراندات المحددة'}</button><button type="button" onClick={()=>setBrandEditorMember(null)} className="rounded-xl border px-4 py-3">إلغاء</button></div></section></div>}
     {showForm && <div className="fixed inset-0 z-[70] flex items-center justify-center overflow-y-auto bg-black/60 p-4"><form onSubmit={submit} className="my-6 max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl">
       <div className="mb-5 flex items-center justify-between"><div><h3 className="text-xl font-black">{editing?'تعديل المستخدم وصلاحياته':'إنشاء حساب ودعوة مستخدم'}</h3><p className="mt-1 text-xs text-stone-500">سيصله رابط آمن على بريده؛ ومن خلاله ينشئ كلمة مروره بنفسه. لا تكتب كلمة مرور نيابة عنه.</p></div><button type="button" onClick={()=>{setShowForm(false);setEditing(null);}} className="rounded-lg border p-2">×</button></div>
       {!editing && <div className="mb-4 grid gap-3 sm:grid-cols-2"><label className="text-sm font-bold">اسم العميل<input required className={inputClass+' mt-1'} value={form.full_name} onChange={e=>setForm({...form,full_name:e.target.value})}/></label><label className="text-sm font-bold">Gmail / البريد الإلكتروني<input required type="email" dir="ltr" className={inputClass+' mt-1'} value={form.email} onChange={e=>setForm({...form,email:e.target.value})}/></label></div>}
