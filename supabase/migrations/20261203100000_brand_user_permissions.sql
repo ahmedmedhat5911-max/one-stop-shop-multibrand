@@ -25,10 +25,7 @@ as $$
     where bm.brand_id = target_brand
       and bm.user_id = (select auth.uid())
       and bm.is_active = true
-      and (
-        bm.role in ('owner','admin')
-        or coalesce((bm.permissions ->> permission_key)::boolean, false)
-      )
+      and coalesce((bm.permissions ->> permission_key)::boolean, false)
   );
 $$;
 
