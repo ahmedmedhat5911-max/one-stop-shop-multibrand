@@ -42,12 +42,38 @@ Deno.serve(async (req) => {
     const { data: adminRow, error: adminError } = await admin
       .from('platform_admins').select('user_id')
       .eq('user_id', authData.user.id).maybeSingle();
-    if (adminError || !adminRow) return json({ error: 'هذه العملية متاحة لمدير المنصة فقط.' }, 403);
+    if (adminError) throw adminError;
+    const isPlatformAdmin = Boolean(adminRow);
 
     const body = await req.json();
     const action = String(body.action ?? '');
     const brandId = String(body.brand_id ?? '');
     if (!brandId) return json({ error: 'يجب تحديد البراند.' }, 400);
+
+    let actorPermissions: Record<string, boolean> = {};
+    if (!isPlatformAdmin) {
+      const { data: actorMembership, error: actorError } = await admin
+        .from('brand_members')
+        .select('permissions,is_active')
+        .eq('brand_id', brandId)
+        .eq('user_id', authData.user.id)
+        .maybeSingle();
+      if (actorError) throw actorError;
+      actorPermissions = (actorMembership?.permissions ?? {}) as Record<string, boolean>;
+      if (!actorMembership?.is_active || actorPermissions['team.manage'] !== true) {
+        return json({ error: 'ليس لديك صلاحية إدارة فريق هذا البراند.' }, 403);
+      }
+    }
+
+    const parsePermissions = () => Object.fromEntries(
+      permissionKeys.map((key) => [key, body.permissions?.[key] === true]),
+    ) as Record<string, boolean>;
+
+    const ensureAssignablePermissions = (permissions: Record<string, boolean>) => {
+      if (isPlatformAdmin) return true;
+      if (permissionKeys.some((key) => permissions[key] && actorPermissions[key] !== true)) return false;
+      return true;
+    };
 
     if (action === 'list') {
       const [{ data: memberships, error: membersError }, { data: usersData, error: usersError }] = await Promise.all([
@@ -82,7 +108,13 @@ Deno.serve(async (req) => {
       if (!['owner', 'admin', 'editor', 'viewer'].includes(role)) {
         return json({ error: 'الدور المحدد غير صحيح.' }, 400);
       }
-      const permissions = Object.fromEntries(permissionKeys.map((key) => [key, Boolean(body.permissions?.[key])]));
+      const permissions = parsePermissions();
+      if (!isPlatformAdmin && !['viewer', 'editor'].includes(role)) {
+        return json({ error: 'يمكن لمدير البراند دعوة محرر أو مشاهد فقط.' }, 403);
+      }
+      if (!ensureAssignablePermissions(permissions)) {
+        return json({ error: 'لا يمكنك منح صلاحية لا تملكها.' }, 403);
+      }
       const { data: usersData, error: listError } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
       if (listError) throw listError;
       let targetUser = (usersData.users ?? []).find((user) => user.email?.toLowerCase() === email);
@@ -116,7 +148,27 @@ Deno.serve(async (req) => {
       if (!userId || !['owner', 'admin', 'editor', 'viewer'].includes(role)) {
         return json({ error: 'بيانات المستخدم أو الدور غير صحيحة.' }, 400);
       }
-      const permissions = Object.fromEntries(permissionKeys.map((key) => [key, Boolean(body.permissions?.[key])]));
+      if (!isPlatformAdmin && userId === authData.user.id) {
+        return json({ error: 'لا يمكنك تعديل صلاحيات حسابك بنفسك.' }, 403);
+      }
+      const { data: targetMembership, error: targetError } = await admin
+        .from('brand_members')
+        .select('role')
+        .eq('brand_id', brandId)
+        .eq('user_id', userId)
+        .maybeSingle();
+      if (targetError) throw targetError;
+      if (!targetMembership) return json({ error: 'عضوية المستخدم غير موجودة في هذا البراند.' }, 404);
+      if (!isPlatformAdmin && (
+        ['owner', 'admin'].includes(targetMembership.role) ||
+        !['viewer', 'editor'].includes(role)
+      )) {
+        return json({ error: 'لا يمكنك تعديل حساب مالك أو مدير البراند.' }, 403);
+      }
+      const permissions = parsePermissions();
+      if (!ensureAssignablePermissions(permissions)) {
+        return json({ error: 'لا يمكنك منح صلاحية لا تملكها.' }, 403);
+      }
       const { error: updateError } = await admin.from('brand_members')
         .update({ role, permissions, is_active: Boolean(body.is_active) })
         .eq('brand_id', brandId).eq('user_id', userId);
@@ -126,6 +178,18 @@ Deno.serve(async (req) => {
 
     if (action === 'resend') {
       const email = String(body.email ?? '').trim().toLowerCase();
+      if (!email) return json({ error: 'البريد الإلكتروني غير صحيح.' }, 400);
+      if (!isPlatformAdmin) {
+        const { data: usersData, error: usersError } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
+        if (usersError) throw usersError;
+        const targetUser = (usersData.users ?? []).find((user) => user.email?.toLowerCase() === email);
+        if (!targetUser) return json({ error: 'المستخدم غير موجود.' }, 404);
+        const { data: membership, error: membershipError } = await admin
+          .from('brand_members').select('user_id')
+          .eq('brand_id', brandId).eq('user_id', targetUser.id).maybeSingle();
+        if (membershipError) throw membershipError;
+        if (!membership) return json({ error: 'المستخدم غير مرتبط بهذا البراند.' }, 403);
+      }
       const { error: resendError } = await admin.auth.admin.resend({ type: 'invite', email });
       if (resendError) throw resendError;
       return json({ success: true });
