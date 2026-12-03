@@ -50,6 +50,9 @@ Deno.serve(async (req) => {
     const brandId = String(body.brand_id ?? '');
     if (!brandId) return json({ error: 'يجب تحديد البراند.' }, 400);
 
+    const siteUrl = (Deno.env.get('SITE_URL') ?? 'https://onestop-9za.pages.dev').replace(/\/$/, '');
+    const redirectTo = `${siteUrl}/#/admin`;
+
     let actorPermissions: Record<string, boolean> = {};
     if (!isPlatformAdmin) {
       const { data: actorMembership, error: actorError } = await admin
@@ -121,10 +124,9 @@ Deno.serve(async (req) => {
       let invitationSent = false;
 
       if (!targetUser) {
-        const siteUrl = Deno.env.get('SITE_URL') ?? req.headers.get('origin') ?? 'http://localhost:5173';
         const { data: inviteData, error: inviteError } = await admin.auth.admin.inviteUserByEmail(email, {
           data: { full_name: fullName },
-          redirectTo: `${siteUrl.replace(/\/$/, '')}/#/admin`,
+          redirectTo,
         });
         if (inviteError) throw inviteError;
         targetUser = inviteData.user;
@@ -213,9 +215,6 @@ Deno.serve(async (req) => {
         .eq('brand_id', brandId).eq('user_id', targetUser.id).maybeSingle();
       if (membershipError) throw membershipError;
       if (!membership) return json({ error: 'المستخدم غير مرتبط بهذا البراند.' }, 403);
-
-      const siteUrl = 'https://ahmedmedhat5911-max.github.io/one-stop-shop-multibrand';
-      const redirectTo = `${siteUrl}/#/admin`;
 
       if (!targetUser.email_confirmed_at) {
         const { error: resendError } = await admin.auth.admin.resend({
