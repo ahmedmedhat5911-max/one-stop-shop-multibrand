@@ -15,7 +15,7 @@ function getRoute(hash: string) {
 }
 
 export default function App() {
-  if (window.location.pathname.replace(/\\/$/, '') === '/auth/callback') return <AuthCallbackPage />;
+  if (window.location.pathname.replace(/\/$/, '') === '/auth/callback') return <AuthCallbackPage />;
   const [hash, setHash] = useState(() => window.location.hash);
   useEffect(() => {
     const onHashChange = () => setHash(window.location.hash);
