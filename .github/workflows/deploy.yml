@@ -33,6 +33,7 @@ jobs:
       - name: Type check
         run: npm run typecheck
 
+      # Supabase public credentials are injected at build time from Actions secrets.
       - name: Build
         run: npm run build
         env:
