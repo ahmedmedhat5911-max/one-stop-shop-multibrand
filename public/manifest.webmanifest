@@ -4,13 +4,14 @@
   "description": "منصة حجز الخدمات الفاخرة: صالونات، حمامات، مكياج، تصوير، سيارات أفراح وإكسسوارات",
   "lang": "ar",
   "dir": "rtl",
-  "start_url": "/",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "background_color": "#2b070d",
   "theme_color": "#2b070d",
   "icons": [
     {
-      "src": "/icon.svg",
+      "src": "./icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
