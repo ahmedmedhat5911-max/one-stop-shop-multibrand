@@ -92,7 +92,7 @@ export default function UserManagementPanel({ brands, isPlatformAdmin = false }:
   const resend = async (member: Member) => {
     setBusy(true); setError(''); setMessage('');
     try {
-      await call({ action: 'resend', brand_id: brandId, email: member.email });
+      const data = await call({ action: 'resend', brand_id: brandId, email: member.email });
       setMessage(data.method === 'magic_link' ? 'تم إرسال رابط دخول جديد إلى البريد الإلكتروني.' : 'تم إرسال دعوة تأكيد جديدة إلى البريد الإلكتروني.');
     } catch (err) { setError(err instanceof Error ? err.message : 'تعذرت إعادة إرسال الدعوة.'); }
     finally { setBusy(false); }
