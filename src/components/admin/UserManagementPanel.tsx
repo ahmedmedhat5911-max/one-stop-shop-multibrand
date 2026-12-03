@@ -58,7 +58,18 @@ export default function UserManagementPanel({ brands, isPlatformAdmin = false }:
       body: payload,
       headers: { Authorization: `Bearer ${accessToken}` },
     });
-    if (invokeError) throw invokeError;
+    if (invokeError) {
+      // Supabase wraps non-2xx Edge Function responses. Read the JSON body
+      // so the admin sees the actual Arabic error returned by the function.
+      const response = (invokeError as { context?: Response }).context;
+      if (response) {
+        const responseBody = await response.clone().json().catch(() => null) as { error?: string; message?: string } | null;
+        if (responseBody?.error || responseBody?.message) {
+          throw new Error(responseBody.error || responseBody.message);
+        }
+      }
+      throw invokeError;
+    }
     if (data?.error) throw new Error(data.error);
     return data;
   };
