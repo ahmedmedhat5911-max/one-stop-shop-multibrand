@@ -1,5 +1,8 @@
-import { useEffect, useState } from 'react';
-import { ArrowLeft, Building2, Layers3, ShieldCheck, Sparkles } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  ArrowLeft, ArrowUpLeft, Building2, CheckCircle2, ChevronDown,
+  Compass, Layers3, Menu, Search, ShieldCheck, Sparkles, X, Zap
+} from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import type { Brand } from '@/lib/types';
 
@@ -7,15 +10,17 @@ export default function PlatformHomePage() {
   const [brands, setBrands] = useState<Brand[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [query, setQuery] = useState('');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
     let alive = true;
-   supabase
-  .from('brands')
-  .select('*')
-  .eq('status', 'active')
-  .neq('slug', 'one-stop-shop')
-  .order('created_at', { ascending: true })
+    supabase
+      .from('brands')
+      .select('*')
+      .eq('status', 'active')
+      .neq('slug', 'one-stop-shop')
+      .order('created_at', { ascending: true })
       .then(({ data, error: queryError }) => {
         if (!alive) return;
         if (queryError) {
@@ -29,26 +34,203 @@ export default function PlatformHomePage() {
     return () => { alive = false; };
   }, []);
 
+  const filteredBrands = useMemo(() => {
+    const value = query.trim().toLocaleLowerCase('ar');
+    if (!value) return brands;
+    return brands.filter((brand) =>
+      [brand.name, brand.industry ?? '', brand.description ?? '']
+        .some((field) => field.toLocaleLowerCase('ar').includes(value))
+    );
+  }, [brands, query]);
+
+  const scrollToBrands = () => {
+    setMobileMenuOpen(false);
+    document.getElementById('brands')?.scrollIntoView({ behavior: 'smooth' });
+  };
+
   return (
-    <div dir="rtl" className="min-h-screen bg-[#f7f1e8] text-[#25171d]">
-      <header className="sticky top-0 z-30 border-b border-white/10 bg-[#21151c]/95 text-white backdrop-blur">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
-          <a href="#" className="flex items-center gap-3"><span className="flex h-11 w-11 items-center justify-center rounded-xl border border-amber-300/40 bg-amber-300/10 text-amber-300"><Sparkles size={21}/></span><span><b className="block tracking-wider">ONE STOP SHOP</b><small className="text-xs text-stone-300">منصة البراندات والخدمات</small></span></a>
-          <a href="#/admin" className="rounded-xl border border-amber-300/40 px-4 py-2.5 text-xs font-bold text-amber-200 transition hover:bg-amber-300/10">بوابة الشركاء والإدارة</a>
+    <div dir="rtl" className="min-h-screen overflow-x-hidden bg-[#f7f2eb] font-body text-[#26171d] selection:bg-[#d6b66b]/40">
+      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#21151c]/95 text-white shadow-[0_8px_30px_rgba(25,10,16,.12)] backdrop-blur-xl">
+        <div className="mx-auto flex h-[72px] max-w-[1440px] items-center justify-between px-4 sm:h-20 sm:px-7 lg:px-12">
+          <a href="#" className="group flex min-w-0 items-center gap-3" aria-label="ONE STOP SHOP الرئيسية">
+            <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-[#d8bc7b]/50 bg-gradient-to-br from-[#4d2935] to-[#2b1720] text-[#e7cb8d] shadow-lg shadow-black/20 sm:h-11 sm:w-11">
+              <Sparkles size={20} strokeWidth={1.7}/>
+              <span className="absolute -inset-1 rounded-[19px] border border-[#d8bc7b]/10"/>
+            </span>
+            <span className="min-w-0">
+              <b className="block truncate text-[13px] font-black tracking-[.12em] sm:text-[15px]">ONE STOP SHOP</b>
+              <small className="mt-0.5 block text-[10px] text-[#cbbba9] sm:text-[11px]">وجهتك لكل البراندات</small>
+            </span>
+          </a>
+
+          <nav className="hidden items-center gap-8 text-[13px] font-semibold text-[#e7ddd4] md:flex">
+            <a href="#home" className="transition hover:text-[#e8cb8a]">الرئيسية</a>
+            <a href="#brands" className="transition hover:text-[#e8cb8a]">اكتشف البراندات</a>
+            <a href="#about" className="transition hover:text-[#e8cb8a]">عن المنصة</a>
+          </nav>
+
+          <div className="hidden md:block">
+            <a href="#/admin" className="inline-flex items-center gap-2 rounded-full border border-[#d8bc7b]/45 bg-[#d8bc7b]/10 px-5 py-2.5 text-xs font-bold text-[#f0dba9] transition hover:border-[#e8cb8a] hover:bg-[#d8bc7b]/20">
+              <ShieldCheck size={15}/> بوابة الشركاء والإدارة
+            </a>
+          </div>
+          <button type="button" onClick={() => setMobileMenuOpen((v) => !v)} className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/15 text-white md:hidden" aria-label={mobileMenuOpen ? 'إغلاق القائمة' : 'فتح القائمة'}>
+            {mobileMenuOpen ? <X size={20}/> : <Menu size={20}/>}
+          </button>
         </div>
+        {mobileMenuOpen && (
+          <div className="border-t border-white/10 bg-[#21151c] px-4 pb-5 pt-3 md:hidden">
+            <nav className="flex flex-col gap-1 text-sm font-semibold">
+              <a onClick={() => setMobileMenuOpen(false)} href="#home" className="rounded-xl px-3 py-3 hover:bg-white/5">الرئيسية</a>
+              <button onClick={scrollToBrands} className="rounded-xl px-3 py-3 text-right hover:bg-white/5">اكتشف البراندات</button>
+              <a onClick={() => setMobileMenuOpen(false)} href="#about" className="rounded-xl px-3 py-3 hover:bg-white/5">عن المنصة</a>
+              <a onClick={() => setMobileMenuOpen(false)} href="#/admin" className="mt-2 rounded-xl border border-[#d8bc7b]/40 bg-[#d8bc7b]/10 px-3 py-3 text-center text-[#f0dba9]">بوابة الشركاء والإدارة</a>
+            </nav>
+          </div>
+        )}
       </header>
 
-      <section className="relative overflow-hidden bg-[#21151c] px-4 pb-24 pt-20 text-center text-white sm:pb-32 sm:pt-28">
-        <div className="pointer-events-none absolute inset-0 opacity-30" style={{ backgroundImage: 'radial-gradient(circle at 15% 20%, #b78a39 0, transparent 28%), radial-gradient(circle at 85% 70%, #762b43 0, transparent 30%)' }}/>
-        <div className="relative mx-auto max-w-4xl"><p className="inline-flex items-center gap-2 rounded-full border border-amber-300/30 bg-amber-300/10 px-4 py-2 text-xs font-bold tracking-widest text-amber-200"><Sparkles size={14}/> وجهتك الواحدة لعالم من الاختيارات</p><h1 className="mt-7 text-4xl font-black leading-tight sm:text-6xl">كل براند له <span className="text-amber-300">هويته الخاصة</span></h1><p className="mx-auto mt-6 max-w-2xl text-sm leading-8 text-stone-300 sm:text-lg">اكتشف الشركات ومقدمي الخدمات والمنتجات في منصة واحدة. تجربة مستقلة لكل براند، مع سهولة الوصول والتواصل والطلب.</p><a href="#brands" className="mt-8 inline-flex items-center gap-2 rounded-full bg-gradient-to-l from-amber-200 to-amber-400 px-7 py-3.5 text-sm font-black text-[#21151c] shadow-lg shadow-amber-900/20">استكشف البراندات <ArrowLeft size={17}/></a></div>
-      </section>
+      <main>
+        <section id="home" className="relative isolate overflow-hidden bg-[#21151c] text-white">
+          <div className="pointer-events-none absolute inset-0 -z-10" style={{backgroundImage:'radial-gradient(ellipse at 14% 18%, rgba(132,52,74,.36), transparent 34%), radial-gradient(ellipse at 88% 78%, rgba(190,150,75,.17), transparent 35%), linear-gradient(115deg, #21151c 0%, #2b1821 52%, #24151d 100%)'}}/>
+          <div className="pointer-events-none absolute -left-32 top-12 -z-10 h-80 w-80 rounded-full border border-[#d8bc7b]/10"/>
+          <div className="pointer-events-none absolute -left-20 top-24 -z-10 h-56 w-56 rounded-full border border-[#d8bc7b]/10"/>
+          <div className="mx-auto grid min-h-[610px] max-w-[1440px] items-center gap-10 px-4 pb-16 pt-12 sm:px-7 sm:pb-20 sm:pt-16 lg:min-h-[690px] lg:grid-cols-[1.02fr_.98fr] lg:gap-16 lg:px-12 lg:py-20">
+            <div className="relative z-10 mx-auto w-full max-w-2xl text-center lg:mx-0 lg:text-right">
+              <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#d8bc7b]/30 bg-white/[.045] px-4 py-2 text-[10px] font-bold tracking-wide text-[#e8d5a8] sm:text-xs">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#d8bc7b] shadow-[0_0_12px_#d8bc7b]"/>
+                عالم متكامل من الاختيارات في مكان واحد
+              </div>
+              <h1 className="text-[clamp(2.25rem,8vw,5.2rem)] font-black leading-[1.22] tracking-tight">
+                كل اللي بتدور عليه،
+                <span className="mt-1 block bg-gradient-to-l from-[#f4e5bd] via-[#d9bb76] to-[#b78d4c] bg-clip-text text-transparent">في مكان واحد.</span>
+              </h1>
+              <p className="mx-auto mt-5 max-w-xl text-[14px] leading-8 text-[#d5c8c1] sm:mt-7 sm:text-[17px] sm:leading-9 lg:mx-0">
+                اكتشف براندات وخدمات متنوعة، قارن اختياراتك، ووصل للبراند المناسب بسهولة. تجربة منظمة تجمع لك عوالم مختلفة تحت منصة واحدة.
+              </p>
+              <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row lg:justify-start">
+                <button onClick={scrollToBrands} className="group inline-flex min-h-[54px] items-center justify-center gap-3 rounded-2xl bg-gradient-to-l from-[#f0d99f] via-[#dfc17e] to-[#c49a55] px-7 text-sm font-black text-[#281820] shadow-[0_12px_35px_rgba(196,154,85,.2)] transition hover:-translate-y-0.5 hover:shadow-[0_16px_42px_rgba(196,154,85,.3)] active:translate-y-0 sm:min-w-[205px]">
+                  ابدأ الاستكشاف <ArrowLeft size={18} className="transition group-hover:-translate-x-1"/>
+                </button>
+                <a href="#about" className="inline-flex min-h-[54px] items-center justify-center gap-2 rounded-2xl border border-white/20 bg-white/[.04] px-7 text-sm font-bold text-white transition hover:bg-white/[.09]">
+                  اكتشف تجربة المنصة <ArrowUpLeft size={17}/>
+                </a>
+              </div>
+              <div className="mt-10 grid grid-cols-3 divide-x divide-x-reverse divide-white/10 border-t border-white/10 pt-6 text-center lg:max-w-lg lg:text-right">
+                <div className="px-2 first:pr-0"><b className="block text-xl font-black text-[#e7cc91] sm:text-2xl">{loading ? '—' : brands.length.toLocaleString('ar-EG')}</b><span className="mt-1 block text-[10px] text-[#bcaeaa] sm:text-xs">براند متاح</span></div>
+                <div className="px-2"><b className="block text-xl font-black text-[#e7cc91] sm:text-2xl">01</b><span className="mt-1 block text-[10px] text-[#bcaeaa] sm:text-xs">منصة واحدة</span></div>
+                <div className="px-2 last:pl-0"><b className="block text-xl font-black text-[#e7cc91] sm:text-2xl">∞</b><span className="mt-1 block text-[10px] text-[#bcaeaa] sm:text-xs">اختيارات متنوعة</span></div>
+              </div>
+            </div>
 
-      <main id="brands" className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-        <div className="mb-10 flex flex-col justify-between gap-3 sm:flex-row sm:items-end"><div><p className="text-xs font-black tracking-[0.25em] text-amber-700">OUR BRANDS</p><h2 className="mt-3 text-3xl font-black sm:text-4xl">تصفّح البراندات</h2><p className="mt-3 text-sm text-stone-600">كل صفحة تعرض خدمات ومنتجات وطرق تواصل البراند نفسه.</p></div><div className="flex items-center gap-2 text-xs text-stone-500"><Building2 size={16}/>{brands.length} براند متاح</div></div>
-        {loading ? <div className="rounded-3xl border border-stone-200 bg-white p-12 text-center text-stone-500">جارٍ تحميل البراندات…</div> : error ? <div className="rounded-2xl border border-red-200 bg-red-50 p-6 text-sm text-red-700">{error}</div> : brands.length === 0 ? <div className="rounded-3xl border border-stone-200 bg-white p-12 text-center"><Layers3 className="mx-auto text-stone-300" size={38}/><h3 className="mt-4 text-xl font-bold">قريباً: برانداتنا</h3><p className="mt-2 text-sm text-stone-500">سيتم عرض البراندات المنشورة هنا.</p></div> : <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">{brands.map((brand) => <a key={brand.id} href={`#/brand/${brand.slug}`} className="group overflow-hidden rounded-3xl border border-stone-200 bg-white shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-xl"><div className="relative h-48 overflow-hidden bg-stone-200">{brand.cover_url ? <img src={brand.cover_url} alt="" className="h-full w-full object-cover transition duration-700 group-hover:scale-105"/> : <div className="h-full w-full" style={{ background: `linear-gradient(135deg, ${brand.theme?.primary ?? '#651b2b'}, #21151c)` }}/>}<div className="absolute inset-0 bg-gradient-to-t from-black/45 to-transparent"/><div className="absolute bottom-4 right-5 flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl border-2 border-white/80 bg-white text-2xl font-black text-stone-700 shadow-lg">{brand.logo_url ? <img src={brand.logo_url} alt="" className="h-full w-full object-cover"/> : brand.name.slice(0, 1)}</div></div><div className="p-6"><p className="text-[11px] font-bold tracking-widest text-amber-700">{brand.industry || 'BRAND'}</p><h3 className="mt-2 text-xl font-black">{brand.name}</h3><p className="mt-3 line-clamp-2 min-h-12 text-sm leading-6 text-stone-500">{brand.description || 'اكتشف خدمات ومنتجات هذا البراند.'}</p><span className="mt-5 inline-flex items-center gap-2 text-sm font-bold text-[#6b273b]">زيارة البراند <ArrowLeft size={16} className="transition group-hover:-translate-x-1"/></span></div></a>)}</div>}
+            <div className="relative mx-auto hidden h-[450px] w-full max-w-[590px] lg:block">
+              <div className="absolute inset-8 rounded-[42px] border border-[#d8bc7b]/20 bg-white/[.025]"/>
+              <div className="absolute inset-16 rounded-[34px] border border-white/10"/>
+              <div className="absolute right-1/2 top-1/2 flex h-48 w-48 -translate-y-1/2 translate-x-1/2 flex-col items-center justify-center rounded-[42px] border border-[#e5cd93]/40 bg-gradient-to-br from-[#573142] via-[#39212d] to-[#24151d] text-center shadow-[0_25px_80px_rgba(0,0,0,.45)]">
+                <span className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl border border-[#e5cd93]/40 bg-[#d8bc7b]/10 text-[#e8d29c]"><Sparkles size={28}/></span>
+                <b className="text-lg tracking-widest">ONE STOP</b><span className="mt-1 text-[10px] tracking-[.28em] text-[#ddc795]">SHOP</span>
+              </div>
+              <div className="absolute right-2 top-12 w-52 rotate-[5deg] overflow-hidden rounded-3xl border border-white/15 bg-[#fffaf2] p-2.5 text-[#2a1b20] shadow-2xl transition duration-500 hover:rotate-0">
+                <div className="h-28 overflow-hidden rounded-2xl bg-[#e9dfd1]">{brands[0]?.cover_url ? <img src={brands[0].cover_url} alt="" className="h-full w-full object-cover"/> : <div className="h-full w-full bg-gradient-to-br from-[#78384b] to-[#2a1720]"/>}</div>
+                <div className="px-2 pb-2 pt-3"><span className="text-[9px] font-bold tracking-widest text-[#9a7540]">DISCOVER</span><b className="mt-1 block truncate text-sm">{brands[0]?.name ?? 'براندات مميزة'}</b></div>
+              </div>
+              <div className="absolute bottom-10 left-0 w-56 -rotate-[5deg] overflow-hidden rounded-3xl border border-white/15 bg-[#fffaf2] p-2.5 text-[#2a1b20] shadow-2xl transition duration-500 hover:rotate-0">
+                <div className="h-32 overflow-hidden rounded-2xl bg-[#e9dfd1]">{brands[1]?.cover_url ? <img src={brands[1].cover_url} alt="" className="h-full w-full object-cover"/> : <div className="h-full w-full bg-gradient-to-br from-[#c7a76c] to-[#68404b]"/>}</div>
+                <div className="px-2 pb-2 pt-3"><span className="text-[9px] font-bold tracking-widest text-[#9a7540]">YOUR NEXT CHOICE</span><b className="mt-1 block truncate text-sm">{brands[1]?.name ?? 'اختيارات تناسبك'}</b></div>
+              </div>
+              <div className="absolute bottom-4 right-8 flex items-center gap-2 rounded-2xl border border-white/15 bg-[#33212a]/90 px-4 py-3 text-xs text-[#e8d9ce] shadow-xl backdrop-blur"><CheckCircle2 size={16} className="text-[#d8bc7b]"/> كل اختياراتك في تجربة واحدة</div>
+              <div className="absolute left-8 top-5 text-[#d8bc7b]/60"><Sparkles size={24}/></div>
+            </div>
+          </div>
+          <button onClick={scrollToBrands} className="absolute bottom-3 left-1/2 hidden -translate-x-1/2 items-center gap-2 text-[10px] text-white/50 transition hover:text-white lg:flex">اكتشف المزيد <ChevronDown size={14}/></button>
+        </section>
+
+        <section id="brands" className="scroll-mt-24 bg-[#f7f2eb] px-4 py-14 sm:px-7 sm:py-20 lg:px-12">
+          <div className="mx-auto max-w-[1320px]">
+            <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+              <div>
+                <div className="mb-3 flex items-center gap-2 text-[10px] font-black tracking-[.28em] text-[#9b7440]"><span className="h-px w-7 bg-[#b9975b]"/> OUR BRANDS</div>
+                <h2 className="text-3xl font-black leading-tight sm:text-4xl">اكتشف البراند المناسب ليك</h2>
+                <p className="mt-3 max-w-xl text-sm leading-7 text-[#786a67] sm:text-base">تصفح البراندات المتاحة، واختار وجهتك التالية بخطوات بسيطة.</p>
+              </div>
+              <div className="flex w-full items-center gap-2 rounded-2xl border border-[#e6ddd2] bg-white px-4 py-3.5 shadow-[0_8px_25px_rgba(54,31,37,.04)] transition focus-within:border-[#b9975b] focus-within:ring-4 focus-within:ring-[#b9975b]/10 md:max-w-[360px]">
+                <Search size={18} className="shrink-0 text-[#9a7c55]"/>
+                <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ابحث عن براند أو مجال..." className="w-full min-w-0 bg-transparent text-sm text-[#2b1a20] outline-none placeholder:text-[#a99d95]" aria-label="ابحث عن براند أو مجال"/>
+                {query && <button onClick={() => setQuery('')} className="shrink-0 text-xs font-bold text-[#8b6c4a]">مسح</button>}
+              </div>
+            </div>
+
+            <div className="mt-8 flex items-center justify-between border-b border-[#e5dbcf] pb-4 text-xs">
+              <span className="font-bold text-[#6e5d5c]">{loading ? 'جارٍ تجهيز البراندات...' : `${filteredBrands.length.toLocaleString('ar-EG')} نتيجة`}</span>
+              <span className="inline-flex items-center gap-1.5 text-[#9b7440]"><Compass size={14}/> اختيارات متنوعة</span>
+            </div>
+
+            <div className="mt-6">
+              {loading ? (
+                <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">{[1,2,3].map((item) => <div key={item} className="overflow-hidden rounded-[26px] border border-[#e9dfd4] bg-white"><div className="h-48 animate-pulse bg-[#e9e0d6]"/><div className="space-y-3 p-5"><div className="h-3 w-1/4 animate-pulse rounded bg-[#eee7df]"/><div className="h-5 w-2/3 animate-pulse rounded bg-[#eee7df]"/><div className="h-3 w-full animate-pulse rounded bg-[#eee7df]"/></div></div>)}</div>
+              ) : error ? (
+                <div className="rounded-3xl border border-red-200 bg-red-50 p-6 text-sm text-red-700">{error}</div>
+              ) : filteredBrands.length === 0 ? (
+                <div className="rounded-[28px] border border-dashed border-[#d9cbbb] bg-white/70 px-5 py-14 text-center sm:py-20">
+                  <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#f2e9dc] text-[#a17b47]"><Layers3 size={26}/></span>
+                  <h3 className="mt-4 text-lg font-black">{query ? 'مفيش نتائج مطابقة للبحث' : 'قريباً… اختيارات جديدة'}</h3>
+                  <p className="mt-2 text-sm text-[#887a72]">{query ? 'جرّب تكتب اسم أو مجال مختلف.' : 'نعمل على إضافة براندات جديدة لتجربتك.'}</p>
+                  {query && <button onClick={() => setQuery('')} className="mt-5 rounded-full border border-[#c5a46c] px-5 py-2 text-xs font-bold text-[#76572f]">عرض كل البراندات</button>}
+                </div>
+              ) : (
+                <div className="grid gap-5 sm:grid-cols-2 sm:gap-6 xl:grid-cols-3">
+                  {filteredBrands.map((brand) => (
+                    <a key={brand.id} href={`#/brand/${brand.slug}`} className="group relative overflow-hidden rounded-[26px] border border-[#e8ded3] bg-white shadow-[0_8px_30px_rgba(48,29,35,.045)] transition duration-500 hover:-translate-y-1 hover:border-[#c9ad7b]/70 hover:shadow-[0_22px_55px_rgba(48,29,35,.12)]">
+                      <div className="relative h-48 overflow-hidden bg-[#e9dfd1] sm:h-56">
+                        {brand.cover_url ? <img src={brand.cover_url} alt={brand.name} loading="lazy" className="h-full w-full object-cover transition duration-700 group-hover:scale-105"/> : <div className="h-full w-full" style={{background:`linear-gradient(135deg, ${brand.theme?.primary ?? '#713448'}, #24151c)`}}/>}
+                        <div className="absolute inset-0 bg-gradient-to-t from-[#1e1118]/65 via-transparent to-black/5"/>
+                        <div className="absolute right-4 top-4 rounded-full border border-white/25 bg-black/25 px-3 py-1.5 text-[9px] font-bold tracking-widest text-white backdrop-blur">BRAND</div>
+                        <div className="absolute bottom-4 right-4 flex h-[62px] w-[62px] items-center justify-center overflow-hidden rounded-[19px] border-[3px] border-white bg-[#fffaf2] text-2xl font-black text-[#593344] shadow-xl sm:h-[70px] sm:w-[70px]">
+                          {brand.logo_url ? <img src={brand.logo_url} alt={brand.name} loading="lazy" className="h-full w-full object-cover"/> : brand.name.slice(0,1)}
+                        </div>
+                      </div>
+                      <div className="p-5 sm:p-6">
+                        <div className="flex items-center justify-between gap-3">
+                          <span className="truncate text-[10px] font-black tracking-[.16em] text-[#a27c47]">{brand.industry || 'BRAND'}</span>
+                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#f6f0e8] text-[#7a354a] transition group-hover:-translate-x-1 group-hover:bg-[#eadfc9]"><ArrowLeft size={16}/></span>
+                        </div>
+                        <h3 className="mt-2 truncate text-xl font-black text-[#2a1b21]">{brand.name}</h3>
+                        <p className="mt-2 line-clamp-2 min-h-[48px] text-[13px] leading-6 text-[#827571]">{brand.description || 'اكتشف خدمات ومنتجات هذا البراند، وتواصل معه بسهولة من خلال منصتنا.'}</p>
+                        <div className="mt-5 flex items-center justify-between border-t border-[#f0e9e1] pt-4">
+                          <span className="text-xs font-extrabold text-[#713448]">استكشف البراند</span>
+                          <span className="text-[10px] text-[#a99a8d]">عرض التفاصيل</span>
+                        </div>
+                      </div>
+                    </a>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </section>
+
+        <section id="about" className="relative overflow-hidden bg-[#eee5d9] px-4 py-14 sm:px-7 sm:py-20 lg:px-12">
+          <div className="pointer-events-none absolute -left-20 -top-24 h-72 w-72 rounded-full border border-[#b99a68]/20"/>
+          <div className="mx-auto grid max-w-[1320px] gap-8 md:grid-cols-[1fr_auto] md:items-center">
+            <div>
+              <div className="mb-3 flex items-center gap-2 text-[10px] font-black tracking-[.25em] text-[#9b7440]"><Zap size={14}/> A BETTER WAY TO DISCOVER</div>
+              <h2 className="max-w-2xl text-2xl font-black leading-relaxed sm:text-3xl">منصة واحدة. تجارب مختلفة. وكل براند بهويته.</h2>
+              <p className="mt-3 max-w-2xl text-sm leading-8 text-[#786a67]">بنقرب المسافة بينك وبين البراندات اللي تهمك، ونسهّل عليك الوصول لكل تجربة من مكان واحد.</p>
+            </div>
+            <button onClick={scrollToBrands} className="inline-flex min-h-[50px] items-center justify-center gap-3 rounded-2xl bg-[#2a1921] px-6 text-sm font-bold text-[#f0dba9] shadow-lg transition hover:bg-[#462735]">تصفح البراندات <ArrowLeft size={17}/></button>
+          </div>
+        </section>
       </main>
 
-      <footer className="bg-[#21151c] px-4 py-8 text-center text-xs text-stone-400"><div className="flex items-center justify-center gap-2 text-amber-200"><ShieldCheck size={15}/> ONE STOP SHOP</div><p className="mt-2">منصة واحدة، براندات متعددة، وهويات مستقلة.</p></footer>
+      <footer className="bg-[#21151c] px-4 py-9 text-center text-white sm:py-11">
+        <div className="mx-auto flex max-w-[1320px] flex-col items-center">
+          <span className="flex h-11 w-11 items-center justify-center rounded-2xl border border-[#d8bc7b]/40 bg-[#d8bc7b]/10 text-[#e7cc91]"><Sparkles size={21}/></span>
+          <b className="mt-3 text-sm tracking-[.2em]">ONE STOP SHOP</b>
+          <p className="mt-2 text-xs text-[#bcaeaa]">منصة واحدة، براندات متعددة، وتجربة أسهل.</p>
+          <div className="mt-6 h-px w-full max-w-xs bg-gradient-to-l from-transparent via-white/15 to-transparent"/>
+          <p className="mt-5 text-[10px] text-[#8f8181]">© {new Date().getFullYear()} ONE STOP SHOP. جميع الحقوق محفوظة.</p>
+        </div>
+      </footer>
     </div>
   );
 }
