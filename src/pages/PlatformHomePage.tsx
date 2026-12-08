@@ -13,6 +13,21 @@ export default function PlatformHomePage() {
   const [query, setQuery] = useState('');
   const [activeIndustry, setActiveIndustry] = useState('الكل');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [showIntro, setShowIntro] = useState(true);
+
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem('oss-intro-seen') === '1' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        setShowIntro(false);
+        return;
+      }
+      sessionStorage.setItem('oss-intro-seen', '1');
+    } catch {
+      // Continue without session persistence if storage is blocked.
+    }
+    const introTimer = window.setTimeout(() => setShowIntro(false), 2800);
+    return () => window.clearTimeout(introTimer);
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -54,6 +69,33 @@ export default function PlatformHomePage() {
 
   return (
     <div dir="rtl" className="min-h-screen overflow-x-hidden bg-[#f7f2eb] font-body text-[#26171d] selection:bg-[#d6b66b]/40">
+      <style>{`
+        @keyframes oss-intro-reveal { 0% { opacity: 0; transform: translateY(22px) scale(.82); filter: blur(14px); } 55% { opacity: 1; transform: translateY(-3px) scale(1.035); filter: blur(0); } 100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); } }
+        @keyframes oss-intro-ring { 0% { opacity: 0; transform: scale(.55) rotate(-35deg); } 65% { opacity: .8; } 100% { opacity: .35; transform: scale(1.18) rotate(18deg); } }
+        @keyframes oss-intro-glow { 0%,100% { opacity: .35; transform: scale(.92); } 50% { opacity: .85; transform: scale(1.08); } }
+        @keyframes oss-intro-word { from { opacity: 0; letter-spacing: .65em; transform: translateY(12px); } to { opacity: 1; letter-spacing: .24em; transform: translateY(0); } }
+        @media (prefers-reduced-motion: reduce) { .oss-intro-logo, .oss-intro-ring, .oss-intro-glow, .oss-intro-word { animation: none !important; } }
+      `}</style>
+      {showIntro && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-hidden bg-[#100b0f] text-center text-white" role="status" aria-label="ONE STOP SHOP">
+          <div className="pointer-events-none absolute inset-0" style={{backgroundImage:'radial-gradient(ellipse at 50% 48%, rgba(130,48,72,.42), transparent 34%), radial-gradient(ellipse at 50% 100%, rgba(194,153,83,.13), transparent 48%), linear-gradient(145deg,#100b0f,#24131d 55%,#100b0f)'}}/>
+          <div className="pointer-events-none absolute h-[min(78vw,560px)] w-[min(78vw,560px)] rounded-full border border-[#d9bb79]/15 oss-intro-ring"/>
+          <div className="pointer-events-none absolute h-[min(58vw,410px)] w-[min(58vw,410px)] rounded-full border border-[#d9bb79]/20 oss-intro-ring" style={{animationDelay:'.18s'}}/>
+          <div className="relative flex flex-col items-center px-6">
+            <div className="oss-intro-glow absolute top-2 h-40 w-40 rounded-full bg-[#b34e68]/20 blur-[65px]"/>
+            <div className="oss-intro-logo relative flex h-36 w-36 items-center justify-center rounded-[38px] border border-[#e4ca8b]/70 bg-gradient-to-br from-[#6d3448] via-[#3c202d] to-[#1c1118] shadow-[0_0_0_8px_rgba(216,188,123,.045),0_24px_90px_rgba(0,0,0,.55),0_0_55px_rgba(199,155,83,.18)] sm:h-44 sm:w-44 sm:rounded-[46px]">
+              <span className="absolute inset-2 rounded-[30px] border border-[#e4ca8b]/25 sm:rounded-[38px]"/>
+              <span className="relative text-[49px] font-black tracking-[-.12em] text-[#f3dfad] drop-shadow-[0_3px_18px_rgba(228,202,139,.28)] sm:text-[62px]">SOS</span>
+              <Sparkles size={19} className="absolute -right-2 -top-2 text-[#f0d99f]"/>
+              <span className="absolute -bottom-3 h-1 w-16 rounded-full bg-gradient-to-r from-transparent via-[#e2c27d] to-transparent shadow-[0_0_18px_#d8bc7b]"/>
+            </div>
+            <div className="oss-intro-word mt-9 text-[15px] font-black text-[#f2dfb4] sm:text-xl">ONE STOP SHOP</div>
+            <div className="mt-3 text-[10px] tracking-[.32em] text-[#c7a96f] sm:text-xs">كل اختياراتك في مكان واحد</div>
+            <div className="mt-8 h-px w-28 bg-gradient-to-l from-transparent via-[#e2c27d] to-transparent"/>
+          </div>
+          <button type="button" onClick={() => setShowIntro(false)} className="absolute bottom-8 rounded-full border border-white/15 bg-white/[.05] px-5 py-2 text-[11px] text-white/65 transition hover:border-[#e2c27d]/60 hover:text-[#f2dfb4]">تخطي المقدمة</button>
+        </div>
+      )}
       <header className="sticky top-0 z-40 border-b border-white/10 bg-[#21151c]/95 text-white shadow-[0_8px_30px_rgba(25,10,16,.12)] backdrop-blur-xl">
         <div className="mx-auto flex h-[72px] max-w-[1440px] items-center justify-between px-4 sm:h-20 sm:px-7 lg:px-12">
           <a href="#" className="group flex min-w-0 items-center gap-3" aria-label="ONE STOP SHOP الرئيسية">
