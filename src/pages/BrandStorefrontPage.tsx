@@ -12,14 +12,27 @@ export default function BrandStorefrontPage({ slug }: { slug: string }) {
   const [error, setError] = useState('');
 
   useEffect(() => {
+    if (!brand) return;
+    const previousTitle = document.title;
+    const descriptionMeta = document.querySelector('meta[name="description"]');
+    const previousDescription = descriptionMeta?.getAttribute('content') ?? null;
+    document.title = `${brand.name} | ONE STOP SHOP`;
+    descriptionMeta?.setAttribute('content', `${brand.name} - ${brand.description || 'اكتشف الأقسام والخدمات وتواصل مع البراند بسهولة.'}`);
+    return () => {
+      document.title = previousTitle;
+      if (descriptionMeta && previousDescription !== null) descriptionMeta.setAttribute('content', previousDescription);
+    };
+  }, [brand]);
+
+  useEffect(() => {
     let alive = true;
     (async () => {
       const { data: brandData, error: brandError } = await supabase.from('brands').select('*').eq('slug', slug).eq('status', 'active').maybeSingle();
       if (!alive) return;
       if (brandError || !brandData) { setError('البراند غير موجود أو غير متاح حالياً.'); setLoading(false); return; }
       const [cats, services] = await Promise.all([
-        supabase.from('categories').select('*').eq('brand_id', brandData.id).order('sort_order'),
-        supabase.from('services').select('*').eq('brand_id', brandData.id).order('sort_order'),
+        supabase.from('categories').select('*').eq('brand_id', brandData.id).eq('is_active', true).order('sort_order'),
+        supabase.from('services').select('*').eq('brand_id', brandData.id).eq('is_active', true).order('sort_order'),
       ]);
       if (!alive) return;
       if (cats.error || services.error) setError('تعذر تحميل كتالوج البراند.');
@@ -38,6 +51,7 @@ export default function BrandStorefrontPage({ slug }: { slug: string }) {
 
   const primary = brand.theme?.primary ?? '#651b2b';
   const accent = brand.theme?.secondary ?? '#d4af37';
+  const phoneHref = brand.phone?.replace(/[^\\d+]/g, '') ?? '';
   return (
     <div dir="rtl" className="min-h-screen bg-[#f7f1e8] text-stone-900" style={{ ['--brand-primary' as string]: primary, ['--brand-accent' as string]: accent } as React.CSSProperties}>
       <header className="sticky top-0 z-30 border-b border-white/10 bg-[#21151c]/95 text-white backdrop-blur"><div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6"><a href="#" className="text-xs text-stone-300">ONE STOP SHOP</a><a href="#" className="text-xs font-bold text-amber-200">كل البراندات</a></div></header>
@@ -45,7 +59,7 @@ export default function BrandStorefrontPage({ slug }: { slug: string }) {
         {brand.cover_url && <img src={brand.cover_url} alt="" className="absolute inset-0 h-full w-full object-cover opacity-20"/>}<div className="absolute inset-0 bg-gradient-to-l from-black/30 to-transparent"/><div className="relative mx-auto max-w-5xl text-center">
           {brand.logo_url ? <img src={brand.logo_url} alt={brand.name} className="mx-auto mb-6 h-24 w-24 rounded-3xl border border-white/30 bg-white object-cover shadow-xl"/> : <div className="mx-auto mb-6 flex h-24 w-24 items-center justify-center rounded-3xl border border-white/30 bg-white/10 text-4xl font-black" style={{ color: accent }}>{brand.name.slice(0, 1)}</div>}
           <p className="inline-flex items-center gap-2 text-xs font-bold tracking-[0.2em]" style={{ color: accent }}><Sparkles size={14}/> BRAND EXPERIENCE</p><h1 className="mt-4 text-4xl font-black sm:text-6xl">{brand.name}</h1>{brand.description && <p className="mx-auto mt-5 max-w-2xl text-sm leading-8 text-white/80 sm:text-lg">{brand.description}</p>}
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">{brand.phone && <a href={`tel:${brand.phone}`} className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-bold text-stone-900"><Phone size={16}/> اتصال</a>}{brand.whatsapp && <a href={`https://wa.me/${brand.whatsapp.replace(/\D/g, '')}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-full px-5 py-3 text-sm font-bold text-stone-950" style={{ background: accent }}><MessageCircle size={16}/> واتساب</a>}{brand.social_links?.instagram && <a href={brand.social_links.instagram} target="_blank" rel="noreferrer" className="rounded-full border border-white/30 p-3"><Instagram size={17}/></a>}{brand.social_links?.facebook && <a href={brand.social_links.facebook} target="_blank" rel="noreferrer" className="rounded-full border border-white/30 p-3"><Facebook size={17}/></a>}</div>
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">{brand.phone && <a href={`tel:${phoneHref}`} className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-bold text-stone-900"><Phone size={16}/> اتصال</a>}{brand.whatsapp && <a href={`https://wa.me/${brand.whatsapp.replace(/\D/g, '')}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-full px-5 py-3 text-sm font-bold text-stone-950" style={{ background: accent }}><MessageCircle size={16}/> واتساب</a>}{brand.social_links?.instagram && <a href={brand.social_links.instagram} target="_blank" rel="noreferrer" className="rounded-full border border-white/30 p-3"><Instagram size={17}/></a>}{brand.social_links?.facebook && <a href={brand.social_links.facebook} target="_blank" rel="noreferrer" className="rounded-full border border-white/30 p-3"><Facebook size={17}/></a>}</div>
         </div></section>
       <main className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
         <div className="mb-9 grid gap-4 rounded-[28px] border border-stone-200 bg-white p-5 shadow-sm sm:grid-cols-3 sm:p-7">
@@ -74,7 +88,7 @@ export default function BrandStorefrontPage({ slug }: { slug: string }) {
           </button>
         ))}</div> : <div className="rounded-3xl border border-stone-200 bg-white p-12 text-center text-stone-500">سيتم إضافة أقسام هذا البراند قريباً.</div>}
       </main>
-      <section className="border-t border-stone-200 bg-[#eee5d9] px-4 py-12 sm:px-6"><div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-5 text-center sm:flex-row sm:text-right"><div><p className="text-xs font-black tracking-[.2em]" style={{ color: primary }}>STAY CONNECTED</p><h2 className="mt-2 text-xl font-black">جاهز تبدأ تجربتك مع {brand.name}؟</h2><p className="mt-2 text-sm text-stone-500">تواصل مباشرة مع البراند للاستفسار عن التفاصيل والمواعيد.</p></div><div className="flex flex-wrap justify-center gap-3">{brand.phone && <a href={`tel:${brand.phone}`} className="rounded-xl px-5 py-3 text-sm font-bold text-white" style={{ background: primary }}>اتصل الآن</a>}{brand.whatsapp && <a href={`https://wa.me/${brand.whatsapp.replace(/\D/g, '')}`} target="_blank" rel="noreferrer" className="rounded-xl px-5 py-3 text-sm font-bold" style={{ background: accent, color: '#24151d' }}>راسلنا واتساب</a>}</div></div></section>
+      <section className="border-t border-stone-200 bg-[#eee5d9] px-4 py-12 sm:px-6"><div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-5 text-center sm:flex-row sm:text-right"><div><p className="text-xs font-black tracking-[.2em]" style={{ color: primary }}>STAY CONNECTED</p><h2 className="mt-2 text-xl font-black">جاهز تبدأ تجربتك مع {brand.name}؟</h2><p className="mt-2 text-sm text-stone-500">تواصل مباشرة مع البراند للاستفسار عن التفاصيل والمواعيد.</p></div><div className="flex flex-wrap justify-center gap-3">{brand.phone && <a href={`tel:${phoneHref}`} className="rounded-xl px-5 py-3 text-sm font-bold text-white" style={{ background: primary }}>اتصل الآن</a>}{brand.whatsapp && <a href={`https://wa.me/${brand.whatsapp.replace(/\D/g, '')}`} target="_blank" rel="noreferrer" className="rounded-xl px-5 py-3 text-sm font-bold" style={{ background: accent, color: '#24151d' }}>راسلنا واتساب</a>}</div></div></section>
       <footer className="bg-[#21151c] px-4 py-8 text-center text-xs text-stone-400"><p className="font-bold text-amber-200">{brand.name}</p><p className="mt-2">جزء من منصة ONE STOP SHOP</p><a href="#" className="mt-3 inline-block text-amber-200">اكتشف براندات أخرى</a></footer>
     </div>
   );
