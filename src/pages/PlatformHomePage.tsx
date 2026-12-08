@@ -328,7 +328,7 @@ export default function PlatformHomePage() {
         <a href="#/admin" className="flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-bold text-[#e8d5a8]"><ShieldCheck size={15}/> الشركاء</a>
       </nav>
 
-      <footer className="bg-[#21151c] px-4 pb-24 pt-9 text-center text-white sm:py-11">
+      <footer className="bg-[#21151c] px-4 pb-24 pt-9 text-center text-white sm:pb-24 sm:pt-11 md:pb-11">
         <div className="mx-auto flex max-w-[1320px] flex-col items-center">
           <span className="flex h-11 w-11 items-center justify-center rounded-2xl border border-[#d8bc7b]/40 bg-[#d8bc7b]/10 text-[#e7cc91]"><Sparkles size={21}/></span>
           <b className="mt-3 text-sm tracking-[.2em]">ONE STOP SHOP</b>
