@@ -69,10 +69,10 @@ type ChangeRequestRow = {
 };
 
 const inputClass =
-  'w-full rounded-xl border border-stone-200 bg-white px-4 py-3 text-sm text-stone-900 outline-none transition focus:border-amber-500 focus:ring-2 focus:ring-amber-100';
+  'w-full rounded-xl border border-[#e7ded3] bg-white px-4 py-3 text-sm text-[#26171d] outline-none transition focus:border-[#b9975b] focus:ring-2 focus:ring-[#b9975b]/15';
 
 const panelClass =
-  'rounded-2xl border border-stone-200 bg-white shadow-sm';
+  'rounded-2xl border border-[#e7ded3] bg-white shadow-[0_10px_30px_rgba(48,29,35,.045)]';
 
 export default function AdminPage() {
   const [session, setSession] = useState<Session | null>(null);
@@ -1023,8 +1023,8 @@ export default function AdminPage() {
   const activeTab = tabs.some((item) => item.id === tab) ? tab : (tabs[0]?.id ?? 'brands');
 
   return (
-    <div dir="rtl" className="min-h-screen bg-[#f5f2ed] text-stone-900">
-      <header className="sticky top-0 z-30 border-b border-stone-200 bg-white/95 backdrop-blur">
+    <div dir="rtl" className="min-h-screen bg-[#f7f2eb] text-[#26171d]">
+      <header className="sticky top-0 z-30 border-b border-[#e7ded3] bg-white/95 backdrop-blur-xl">
         <div className="mx-auto flex max-w-[1440px] items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-3">
             <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#241820] text-amber-300">
