@@ -12,6 +12,7 @@ export default function PlatformHomePage() {
   const [error, setError] = useState('');
   const [query, setQuery] = useState('');
   const [activeIndustry, setActiveIndustry] = useState('الكل');
+  const [sortOrder, setSortOrder] = useState<'newest' | 'name'>('newest');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [showIntro, setShowIntro] = useState(true);
 
@@ -61,6 +62,11 @@ export default function PlatformHomePage() {
       return matchesIndustry && matchesQuery;
     });
   }, [brands, query, activeIndustry]);
+
+  const sortedBrands = useMemo(() => [...filteredBrands].sort((a, b) => {
+    if (sortOrder === 'name') return a.name.localeCompare(b.name, 'ar');
+    return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+  }), [filteredBrands, sortOrder]);
 
   const scrollToBrands = () => {
     setMobileMenuOpen(false);
@@ -231,7 +237,14 @@ export default function PlatformHomePage() {
 
             <div className="mt-8 flex items-center justify-between border-b border-[#e5dbcf] pb-4 text-xs">
               <span className="font-bold text-[#6e5d5c]">{loading ? 'جارٍ تجهيز البراندات...' : `${filteredBrands.length.toLocaleString('ar-EG')} نتيجة`}</span>
-              <span className="inline-flex items-center gap-1.5 text-[#9b7440]"><Compass size={14}/> اختيارات متنوعة</span>
+              <div className="flex items-center gap-3">
+                <label className="flex items-center gap-2 text-[11px] font-semibold text-[#88766d]">ترتيب حسب
+                  <select value={sortOrder} onChange={(event) => setSortOrder(event.target.value as 'newest' | 'name')} className="rounded-xl border border-[#e5dbcf] bg-white px-3 py-2 text-xs font-bold text-[#39212b] outline-none focus:border-[#b9975b]">
+                    <option value="newest">الأحدث</option><option value="name">الاسم</option>
+                  </select>
+                </label>
+                <span className="hidden items-center gap-1.5 text-[#9b7440] sm:inline-flex"><Compass size={14}/> اختيارات متنوعة</span>
+              </div>
             </div>
 
             <div className="mt-6">
@@ -248,7 +261,7 @@ export default function PlatformHomePage() {
                 </div>
               ) : (
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 xl:grid-cols-3">
-                  {filteredBrands.map((brand, index) => (
+                  {sortedBrands.map((brand, index) => (
                     <a key={brand.id} href={`#/brand/${brand.slug}`} className="group relative isolate min-h-[330px] overflow-hidden rounded-[28px] border border-[#e8ded3] bg-[#2b1821] shadow-[0_12px_35px_rgba(48,29,35,.08)] transition duration-500 hover:-translate-y-1 hover:shadow-[0_25px_60px_rgba(48,29,35,.18)] sm:min-h-[390px]">
                       {brand.cover_url ? <img src={brand.cover_url} alt={brand.name} loading="lazy" className="absolute inset-0 -z-20 h-full w-full object-cover transition duration-700 group-hover:scale-105"/> : <div className="absolute inset-0 -z-20" style={{background:`radial-gradient(circle at 80% 20%, ${brand.theme?.primary ?? '#9a5b62'} 0%, transparent 48%), linear-gradient(145deg, #57313e, #21151c)`}}/>}
                       <div className="absolute inset-0 -z-10 bg-gradient-to-t from-[#1b1016] via-[#21151c]/25 to-black/5"/>
@@ -284,6 +297,27 @@ export default function PlatformHomePage() {
               <p className="mt-3 max-w-2xl text-sm leading-8 text-[#786a67]">بنقرب المسافة بينك وبين البراندات اللي تهمك، ونسهّل عليك الوصول لكل تجربة من مكان واحد.</p>
             </div>
             <button onClick={scrollToBrands} className="inline-flex min-h-[50px] items-center justify-center gap-3 rounded-2xl bg-[#2a1921] px-6 text-sm font-bold text-[#f0dba9] shadow-lg transition hover:bg-[#462735]">تصفح البراندات <ArrowLeft size={17}/></button>
+          </div>
+        </section>
+
+        <section className="relative overflow-hidden bg-[#21151c] px-4 py-16 text-white sm:px-7 sm:py-20 lg:px-12">
+          <div className="pointer-events-none absolute -left-24 -top-24 h-80 w-80 rounded-full border border-[#d8bc7b]/15" />
+          <div className="pointer-events-none absolute -right-20 -bottom-28 h-96 w-96 rounded-full bg-[#8b4055]/15 blur-3xl" />
+          <div className="relative mx-auto max-w-[1320px]">
+            <div className="mx-auto max-w-2xl text-center">
+              <span className="text-[10px] font-black tracking-[.3em] text-[#d8bc7b]">THE ONE STOP EXPERIENCE</span>
+              <h2 className="mt-4 text-3xl font-black leading-tight sm:text-4xl">اختيارك أسهل لما كل حاجة تبقى قدامك</h2>
+              <p className="mt-4 text-sm leading-8 text-[#d5c8c1] sm:text-base">مكان واحد يساعدك تكتشف البراندات، تتعرف على خدماتها، وتوصل للتواصل المناسب من غير لف كتير.</p>
+            </div>
+            <div className="mt-10 grid gap-4 sm:grid-cols-3">
+              <div className="rounded-3xl border border-white/10 bg-white/[.045] p-6 text-center"><span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-[#d8bc7b]/30 bg-[#d8bc7b]/10 text-[#e7cc91]"><Compass size={22}/></span><h3 className="mt-4 font-black">اكتشاف منظم</h3><p className="mt-2 text-xs leading-6 text-[#c5b8b4]">ابحث حسب الاسم أو المجال، واستخدم التصنيفات للوصول بسرعة.</p></div>
+              <div className="rounded-3xl border border-white/10 bg-white/[.045] p-6 text-center"><span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-[#d8bc7b]/30 bg-[#d8bc7b]/10 text-[#e7cc91]"><Layers3 size={22}/></span><h3 className="mt-4 font-black">كل براند بهويته</h3><p className="mt-2 text-xs leading-6 text-[#c5b8b4]">صفحة مستقلة لكل براند تعرض تعريفه وأقسامه ووسائل التواصل.</p></div>
+              <div className="rounded-3xl border border-white/10 bg-white/[.045] p-6 text-center"><span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-[#d8bc7b]/30 bg-[#d8bc7b]/10 text-[#e7cc91]"><ShieldCheck size={22}/></span><h3 className="mt-4 font-black">إدارة مخصصة</h3><p className="mt-2 text-xs leading-6 text-[#c5b8b4]">مساحة للشركاء لإدارة بيانات البراند والخدمات حسب الصلاحيات.</p></div>
+            </div>
+            <div className="mt-10 flex flex-col items-center justify-between gap-5 rounded-[28px] border border-[#d8bc7b]/25 bg-gradient-to-l from-[#51303d]/80 to-[#2d1b25]/80 p-6 text-center sm:flex-row sm:p-8 sm:text-right">
+              <div><h3 className="text-xl font-black text-[#f0dba9]">عندك براند وعايز تنضم؟</h3><p className="mt-2 text-sm text-[#d5c8c1]">ابدأ من بوابة الشركاء وتعرّف على مساحة إدارة البراند.</p></div>
+              <a href="#/admin" className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-[#f0d99f] to-[#c49a55] px-6 text-sm font-black text-[#281820] transition hover:-translate-y-0.5">بوابة الشركاء والإدارة <ArrowLeft size={17}/></a>
+            </div>
           </div>
         </section>
       </main>
