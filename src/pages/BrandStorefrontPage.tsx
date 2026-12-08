@@ -56,7 +56,7 @@ export default function BrandStorefrontPage({ slug }: { slug: string }) {
         <div className="mb-9 text-center"><p className="text-xs font-black tracking-[0.25em]" style={{ color: primary }}>EXPLORE</p><h2 className="mt-3 text-3xl font-black">الأقسام والخدمات</h2><p className="mt-3 text-sm text-stone-500">اختر القسم لاستعراض التفاصيل والخدمات المتاحة.</p></div>
         {categories.length ? <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{categories.map((category) => (
           <button key={category.id} onClick={() => setSelectedCategory(category)} className="group overflow-hidden rounded-3xl border border-stone-200 bg-white text-right shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-xl">
-            <div className="relative h-40 overflow-hidden" style={{ background: \`linear-gradient(135deg, \${primary}, #21151c)\` }}>
+            <div className="relative h-40 overflow-hidden" style={{ background: `linear-gradient(135deg, ${primary}, #21151c)` }}>
               {category.image_url ? <img src={category.image_url} alt={category.name_ar} loading="lazy" className="h-full w-full object-cover transition duration-700 group-hover:scale-105" onError={(event) => { event.currentTarget.style.display = 'none'; }}/> : <div className="flex h-full items-center justify-center text-white/80"><Sparkles size={34}/></div>}
               <div className="absolute inset-0 bg-gradient-to-t from-black/45 to-transparent"/>
               <span className="absolute bottom-3 right-4 rounded-full border border-white/30 bg-black/25 px-3 py-1 text-[11px] font-bold text-white backdrop-blur">{category.services.length} خدمة</span>
@@ -64,7 +64,7 @@ export default function BrandStorefrontPage({ slug }: { slug: string }) {
             <div className="p-6">
               <div className="flex items-center justify-between gap-3">
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl text-white" style={{ background: primary }}><Sparkles size={19}/></span>
-                <span className="rounded-full px-3 py-1 text-[11px] font-bold" style={{ background: \`\${accent}25\`, color: primary }}>{category.services.length} خدمة</span>
+                <span className="rounded-full px-3 py-1 text-[11px] font-bold" style={{ background: `${accent}25`, color: primary }}>{category.services.length} خدمة</span>
               </div>
               <h3 className="mt-5 text-xl font-black">{category.name_ar}</h3>
               <p className="mt-2 text-xs font-bold" style={{ color: primary }}>{category.tagline_ar}</p>
