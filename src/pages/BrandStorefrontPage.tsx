@@ -51,7 +51,7 @@ export default function BrandStorefrontPage({ slug }: { slug: string }) {
 
   const primary = brand.theme?.primary ?? '#651b2b';
   const accent = brand.theme?.secondary ?? '#d4af37';
-  const phoneHref = brand.phone?.replace(/[^\\d+]/g, '') ?? '';
+  const phoneHref = brand.phone?.replace(/[^\d+]/g, '') ?? '';
   return (
     <div dir="rtl" className="min-h-screen bg-[#f7f1e8] text-stone-900" style={{ ['--brand-primary' as string]: primary, ['--brand-accent' as string]: accent } as React.CSSProperties}>
       <header className="sticky top-0 z-30 border-b border-white/10 bg-[#21151c]/95 text-white backdrop-blur"><div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6"><a href="#" className="text-xs text-stone-300">ONE STOP SHOP</a><a href="#" className="text-xs font-bold text-amber-200">كل البراندات</a></div></header>
