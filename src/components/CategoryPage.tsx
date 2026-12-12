@@ -68,8 +68,13 @@ export default function CategoryPage({ category, onBack }: CategoryPageProps) {
               <article
                 key={s.id}
                 style={{ animationDelay: `${i * 60}ms` }}
-                className="card-premium animate-fade-up flex flex-col gap-4 p-6 hover:-translate-y-1 hover:shadow-xl sm:flex-row sm:items-center"
+                className="card-premium animate-fade-up flex flex-col gap-4 p-5 hover:-translate-y-1 hover:shadow-xl sm:flex-row sm:items-center"
               >
+                {s.image_urls?.[0] && (
+                  <div className="h-44 w-full shrink-0 overflow-hidden rounded-2xl bg-burgundy-50 sm:h-32 sm:w-36">
+                    <img src={s.image_urls[0]} alt={s.name_ar} loading="lazy" className="h-full w-full object-cover" />
+                  </div>
+                )}
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <h3 className="font-bold text-burgundy-900">{s.name_ar}</h3>
