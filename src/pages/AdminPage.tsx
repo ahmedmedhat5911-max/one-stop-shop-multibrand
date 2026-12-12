@@ -789,10 +789,12 @@ export default function AdminPage() {
   };
 
 
-  const uploadBrandImage = async (file: File, folder: 'categories' | 'services') => {
+  const uploadBrandImage = async (file: File, folder: 'brand' | 'categories' | 'services') => {
     if (!selectedBrand) throw new Error('اختر براند أولاً.');
-    const safeName = file.name.toLowerCase().replace(/[^a-z0-9.-]+/g, '-');
-    const filePath = `${selectedBrand.id}/${folder}/${Date.now()}-${crypto.randomUUID()}-${safeName}`;
+    if (!file.type.startsWith('image/')) throw new Error('اختر ملف صورة صالحاً.');
+    if (file.size > 8 * 1024 * 1024) throw new Error('حجم الصورة أكبر من 8 ميجابايت.');
+    const extension = file.name.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
+    const filePath = `${selectedBrand.id}/${folder}/${Date.now()}-${crypto.randomUUID()}.${extension}`;
     const { error: uploadError } = await supabase.storage
       .from('brand-assets')
       .upload(filePath, file, { upsert: false, contentType: file.type });
@@ -1576,7 +1578,18 @@ export default function AdminPage() {
                         })
                       }
                     />
-                  </label>
+                  </label>                  <div className="rounded-xl border border-dashed border-stone-300 p-3">
+                    <label className="text-sm font-bold">أو ارفع الشعار من جهازك
+                      <input type="file" accept="image/*" className="mt-2 block w-full text-xs" disabled={busy} onChange={async (e) => {
+                        const file = e.target.files?.[0]; if (!file) return;
+                        setBusy(true); setError('');
+                        try { const url = await uploadBrandImage(file, 'brand'); setEditForm((current) => ({ ...current, logo_url: url })); setMessage('تم رفع الشعار سحابياً. اضغط حفظ التعديلات لاعتماده على صفحة البراند.'); }
+                        catch (err) { setError(err instanceof Error ? err.message : 'تعذر رفع الشعار.'); }
+                        finally { setBusy(false); e.target.value = ''; }
+                      }} />
+                    </label>
+                    {editForm.logo_url && <img src={editForm.logo_url} alt="معاينة شعار البراند" className="mt-3 h-20 w-20 rounded-xl border border-stone-200 bg-white object-contain" />}
+                  </div>
 
                   <label className="text-sm font-bold">
                     رابط صورة الغلاف
@@ -1592,7 +1605,18 @@ export default function AdminPage() {
                         })
                       }
                     />
-                  </label>
+                  </label>                  <div className="rounded-xl border border-dashed border-stone-300 p-3">
+                    <label className="text-sm font-bold">أو ارفع صورة الغلاف من جهازك
+                      <input type="file" accept="image/*" className="mt-2 block w-full text-xs" disabled={busy} onChange={async (e) => {
+                        const file = e.target.files?.[0]; if (!file) return;
+                        setBusy(true); setError('');
+                        try { const url = await uploadBrandImage(file, 'brand'); setEditForm((current) => ({ ...current, cover_url: url })); setMessage('تم رفع صورة الغلاف سحابياً. اضغط حفظ التعديلات لاعتمادها على صفحة البراند.'); }
+                        catch (err) { setError(err instanceof Error ? err.message : 'تعذر رفع صورة الغلاف.'); }
+                        finally { setBusy(false); e.target.value = ''; }
+                      }} />
+                    </label>
+                    {editForm.cover_url && <img src={editForm.cover_url} alt="معاينة غلاف البراند" className="mt-3 h-28 w-full rounded-xl border border-stone-200 object-cover" />}
+                  </div>
 
                   <label className="text-sm font-bold">
                     Facebook
