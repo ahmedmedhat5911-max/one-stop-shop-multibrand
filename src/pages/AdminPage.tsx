@@ -1569,8 +1569,15 @@ export default function AdminPage() {
                   </label>
                   <div className="md:col-span-2 rounded-2xl border border-[#e7ded3] bg-[#faf7f2] p-4 sm:p-5">
                     <h3 className="font-black text-lg">محتوى وأجزاء صفحة البراند</h3>
-                    <p className="mt-1 mb-4 text-xs text-stone-500">خصص النصوص التي تظهر للزوار، وحدد الأقسام التي تريد إظهارها.</p>
+                    <p className="mt-1 mb-4 text-xs text-stone-500">تحكم في النصوص والألوان والخلفيات التي تظهر في صفحة البراند.</p>
                     <div className="grid gap-4 sm:grid-cols-2">
+                      <label className="text-sm font-bold">لون خلفية الواجهة العليا<input type="color" className="mt-2 h-12 w-full rounded-lg border p-1" value={editForm.hero_background} onChange={e=>setEditForm({...editForm,hero_background:e.target.value})}/></label>
+                      <label className="text-sm font-bold">لون نصوص الواجهة العليا<input type="color" className="mt-2 h-12 w-full rounded-lg border p-1" value={editForm.hero_text_color} onChange={e=>setEditForm({...editForm,hero_text_color:e.target.value})}/></label>
+                      <label className="text-sm font-bold">لون خلفية الصفحة<input type="color" className="mt-2 h-12 w-full rounded-lg border p-1" value={editForm.page_background} onChange={e=>setEditForm({...editForm,page_background:e.target.value})}/></label>
+                      <label className="text-sm font-bold">لون كروت الأقسام<input type="color" className="mt-2 h-12 w-full rounded-lg border p-1" value={editForm.card_background} onChange={e=>setEditForm({...editForm,card_background:e.target.value})}/></label>
+                      <label className="text-sm font-bold">عنوان قسم الخدمات<input className={inputClass+" mt-2"} value={editForm.section_title} onChange={e=>setEditForm({...editForm,section_title:e.target.value})}/></label>
+                      <label className="text-sm font-bold">وصف قسم الخدمات<input className={inputClass+" mt-2"} value={editForm.section_description} onChange={e=>setEditForm({...editForm,section_description:e.target.value})}/></label>
+                      <label className="text-sm font-bold">لون خلفية الفوتر<input type="color" className="mt-2 h-12 w-full rounded-lg border p-1" value={editForm.footer_background} onChange={e=>setEditForm({...editForm,footer_background:e.target.value})}/></label>
                       <label className="text-sm font-bold">الجملة الصغيرة أعلى العنوان
                         <input className={inputClass + ' mt-2'} value={editForm.hero_tagline} onChange={(e) => setEditForm({ ...editForm, hero_tagline: e.target.value })} placeholder="مثال: تجربة استثنائية تبدأ من هنا" />
                       </label>
