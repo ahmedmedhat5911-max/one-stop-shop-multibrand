@@ -145,6 +145,12 @@ export default function AdminPage() {
     facebook: '',
     instagram: '',
     tiktok: '',
+    hero_tagline: '',
+    about_title: '',
+    about_text: '',
+    footer_note: '',
+    show_stats: true,
+    show_categories: true,
   });
 
   const selectedBrand = useMemo(
@@ -422,6 +428,12 @@ export default function AdminPage() {
       facebook: selectedBrand?.social_links?.facebook ?? '',
       instagram: selectedBrand?.social_links?.instagram ?? '',
       tiktok: selectedBrand?.social_links?.tiktok ?? '',
+      hero_tagline: typeof selectedBrand?.page_content?.hero_tagline === 'string' ? selectedBrand.page_content.hero_tagline : '',
+      about_title: typeof selectedBrand?.page_content?.about_title === 'string' ? selectedBrand.page_content.about_title : '',
+      about_text: typeof selectedBrand?.page_content?.about_text === 'string' ? selectedBrand.page_content.about_text : '',
+      footer_note: typeof selectedBrand?.page_content?.footer_note === 'string' ? selectedBrand.page_content.footer_note : '',
+      show_stats: selectedBrand?.page_content?.show_stats !== false,
+      show_categories: selectedBrand?.page_content?.show_categories !== false,
     });
   }, [selectedBrand, isPlatformAdmin, brandAccess]);
 
@@ -589,6 +601,15 @@ export default function AdminPage() {
         ...selectedBrand.theme,
         primary: editForm.primary,
         secondary: editForm.secondary,
+      },
+      page_content: {
+        ...(selectedBrand.page_content ?? {}),
+        hero_tagline: editForm.hero_tagline.trim(),
+        about_title: editForm.about_title.trim(),
+        about_text: editForm.about_text.trim(),
+        footer_note: editForm.footer_note.trim(),
+        show_stats: editForm.show_stats,
+        show_categories: editForm.show_categories,
       },
     };
 
@@ -1533,6 +1554,26 @@ export default function AdminPage() {
                       }
                     />
                   </label>
+                  <div className="md:col-span-2 rounded-2xl border border-[#e7ded3] bg-[#faf7f2] p-4 sm:p-5">
+                    <h3 className="font-black text-lg">محتوى وأجزاء صفحة البراند</h3>
+                    <p className="mt-1 mb-4 text-xs text-stone-500">خصص النصوص التي تظهر للزوار، وحدد الأقسام التي تريد إظهارها.</p>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <label className="text-sm font-bold">الجملة الصغيرة أعلى العنوان
+                        <input className={inputClass + ' mt-2'} value={editForm.hero_tagline} onChange={(e) => setEditForm({ ...editForm, hero_tagline: e.target.value })} placeholder="مثال: تجربة استثنائية تبدأ من هنا" />
+                      </label>
+                      <label className="text-sm font-bold">عنوان قسم من نحن
+                        <input className={inputClass + ' mt-2'} value={editForm.about_title} onChange={(e) => setEditForm({ ...editForm, about_title: e.target.value })} placeholder="تعرف علينا" />
+                      </label>
+                      <label className="text-sm font-bold sm:col-span-2">تفاصيل من نحن
+                        <textarea className={inputClass + ' mt-2 min-h-24'} value={editForm.about_text} onChange={(e) => setEditForm({ ...editForm, about_text: e.target.value })} placeholder="اكتب قصة البراند وما يميزه والخدمات التي يقدمها..." />
+                      </label>
+                      <label className="text-sm font-bold sm:col-span-2">رسالة أسفل الصفحة
+                        <input className={inputClass + ' mt-2'} value={editForm.footer_note} onChange={(e) => setEditForm({ ...editForm, footer_note: e.target.value })} placeholder="رسالة ختامية أو ساعات العمل أو عنوان الفرع" />
+                      </label>
+                      <label className="flex items-center gap-2 rounded-xl bg-white p-3 text-sm font-bold"><input type="checkbox" checked={editForm.show_stats} onChange={(e) => setEditForm({ ...editForm, show_stats: e.target.checked })} /> إظهار إحصائيات البراند</label>
+                      <label className="flex items-center gap-2 rounded-xl bg-white p-3 text-sm font-bold"><input type="checkbox" checked={editForm.show_categories} onChange={(e) => setEditForm({ ...editForm, show_categories: e.target.checked })} /> إظهار الأقسام والخدمات</label>
+                    </div>
+                  </div>
 
                   <label className="text-sm font-bold">
                     رقم الهاتف
