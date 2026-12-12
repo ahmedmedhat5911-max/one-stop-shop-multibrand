@@ -87,7 +87,7 @@ export default function BrandStorefrontPage({ slug }: { slug: string }) {
             <p className="mx-auto mt-4 max-w-3xl whitespace-pre-line text-sm leading-8 text-stone-600">{pageContent.about_text}</p>
           </section>
         )}
-        <div className="mb-9 text-center"><p className="text-xs font-black tracking-[0.25em]" style={{ color: primary }}>EXPLORE</p><h2 className="mt-3 text-3xl font-black">{sectionTitle}</h2><p className="mt-3 text-sm text-stone-500">{sectionDescription}</p></div>
+        
         {pageContent.show_categories === false ? null : categories.length ? <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{categories.map((category) => (
           <button key={category.id} onClick={() => setSelectedCategory(category)} className="group overflow-hidden rounded-3xl border border-stone-200 text-right shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-xl" style={{ backgroundColor: cardBackground }}>
             <div className="relative h-40 overflow-hidden" style={{ background: `linear-gradient(135deg, ${primary}, #21151c)` }}>
