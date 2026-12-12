@@ -39,6 +39,7 @@ type ServiceRow = {
   sale_price: number | null;
   image_urls: string[];
   is_active: boolean;
+  availability_status: 'available' | 'temporarily_unavailable' | 'reserved';
   duration_minutes: number | null;
   is_package: boolean;
 };
@@ -389,7 +390,7 @@ export default function AdminPage() {
       supabase
         .from('services')
         .select(
-          'id,brand_id,category_id,name_ar,description_ar,price_from,price_before,sale_price,image_urls,is_active,duration_minutes,is_package'
+          'id,brand_id,category_id,name_ar,description_ar,price_from,price_before,sale_price,image_urls,is_active,availability_status,duration_minutes,is_package'
         )
         .eq('brand_id', brandId)
         .order('name_ar'),
@@ -898,6 +899,7 @@ export default function AdminPage() {
       is_package: serviceEditor.is_package,
       image_urls: serviceEditor.image_urls,
       is_active: serviceEditor.is_active,
+      availability_status: serviceEditor.availability_status || 'available',
     };
     try {
       if (isPlatformAdmin) {
@@ -933,6 +935,59 @@ export default function AdminPage() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'تعذر إخفاء العنصر.');
     } finally { setBusy(false); }
+  };
+
+  const setServiceAvailability = async (service: ServiceRow, status: ServiceRow['availability_status']) => {
+    if (!can('catalog.manage') || !selectedBrand) { setError('ليس لديك صلاحية إدارة الخدمات.'); return; }
+    setBusy(true); setError(''); setMessage('');
+    try {
+      if (isPlatformAdmin) {
+        const { error: updateError } = await supabase.from('services').update({ availability_status: status }).eq('id', service.id).eq('brand_id', selectedBrand.id);
+        if (updateError) throw updateError;
+        setMessage(status === 'reserved' ? 'تم تحديد الخدمة كمحجوزة.' : status === 'temporarily_unavailable' ? 'تم تحديد الخدمة كغير متاحة مؤقتاً.' : 'الخدمة متاحة الآن.');
+        await loadBrandData(selectedBrand.id);
+      } else {
+        await submitChangeRequest({ brandId: selectedBrand.id, targetTable: 'services', targetId: service.id, action: 'update', payload: { availability_status: status } });
+        setMessage('تم إرسال طلب تغيير حالة الخدمة لمدير المنصة.');
+      }
+    } catch (err) { setError(err instanceof Error ? err.message : 'تعذر تغيير حالة الخدمة.'); }
+    finally { setBusy(false); }
+  };
+
+  const toggleServiceVisibility = async (service: ServiceRow) => {
+    if (!can('catalog.manage') || !selectedBrand) { setError('ليس لديك صلاحية إدارة الخدمات.'); return; }
+    const next = !service.is_active;
+    setBusy(true); setError(''); setMessage('');
+    try {
+      if (isPlatformAdmin) {
+        const { error: updateError } = await supabase.from('services').update({ is_active: next, archived_at: next ? null : new Date().toISOString() }).eq('id', service.id).eq('brand_id', selectedBrand.id);
+        if (updateError) throw updateError;
+        setMessage(next ? 'تم إظهار الخدمة على الموقع.' : 'تم إخفاء الخدمة من الموقع.');
+        await loadBrandData(selectedBrand.id);
+      } else {
+        await submitChangeRequest({ brandId: selectedBrand.id, targetTable: 'services', targetId: service.id, action: 'update', payload: { is_active: next } });
+        setMessage(next ? 'تم إرسال طلب إظهار الخدمة.' : 'تم إرسال طلب إخفاء الخدمة.');
+      }
+    } catch (err) { setError(err instanceof Error ? err.message : 'تعذر تغيير ظهور الخدمة.'); }
+    finally { setBusy(false); }
+  };
+
+  const deleteService = async (service: ServiceRow) => {
+    if (!can('catalog.manage') || !selectedBrand) { setError('ليس لديك صلاحية إدارة الخدمات.'); return; }
+    if (!window.confirm(`هل تريد حذف "${service.name_ar}" نهائياً؟ لا يمكن التراجع عن الحذف.`)) return;
+    setBusy(true); setError(''); setMessage('');
+    try {
+      if (isPlatformAdmin) {
+        const { error: deleteError } = await supabase.from('services').delete().eq('id', service.id).eq('brand_id', selectedBrand.id);
+        if (deleteError) throw deleteError;
+        setMessage('تم حذف الخدمة نهائياً.');
+        await loadBrandData(selectedBrand.id);
+      } else {
+        await submitChangeRequest({ brandId: selectedBrand.id, targetTable: 'services', targetId: service.id, action: 'delete', payload: {} });
+        setMessage('تم إرسال طلب حذف الخدمة لمدير المنصة.');
+      }
+    } catch (err) { setError(err instanceof Error ? err.message : 'تعذر حذف الخدمة.'); }
+    finally { setBusy(false); }
   };
 
   const updateBookingStatus = async (id: string, status: string) => {
@@ -1392,7 +1447,7 @@ export default function AdminPage() {
                               <div>
                                 <div className="flex flex-wrap items-center gap-2">
                                   <span className="font-semibold">{service.name_ar}{service.is_package ? ' · باقة' : ''}</span>
-                                  {!service.is_active && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] text-amber-800">مخفي</span>}
+                                  {!service.is_active ? <span className="rounded-full bg-stone-100 px-2 py-0.5 text-[10px] text-stone-700">مخفي</span> : service.availability_status === 'reserved' ? <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[10px] text-blue-800">محجوز</span> : service.availability_status === 'temporarily_unavailable' ? <span className="rounded-full bg-orange-100 px-2 py-0.5 text-[10px] text-orange-800">غير متاح مؤقتاً</span> : <span className="rounded-full bg-green-100 px-2 py-0.5 text-[10px] text-green-800">متاح</span>}
                                 </div>
                                 <div className="mt-1 text-xs text-stone-500">
                                   {service.price_before && service.sale_price ? <><span className="ml-2 line-through">{Number(service.price_before).toLocaleString('ar-EG')} ج.م</span><strong className="text-amber-700">{Number(service.sale_price).toLocaleString('ar-EG')} ج.م</strong></> : <strong className="text-amber-700">{Number(service.price_from).toLocaleString('ar-EG')} ج.م</strong>}
@@ -1400,8 +1455,12 @@ export default function AdminPage() {
                               </div>
                             </div>
                             {can('catalog.manage') && <div className="flex gap-2">
-                              <button type="button" onClick={() => setServiceEditor({ ...service, image_urls: service.image_urls ?? [] })} className="rounded-lg border border-stone-200 px-3 py-2 text-xs font-bold">تعديل</button>
-                              <button type="button" onClick={() => void archiveCatalogItem('services', service.id, service.name_ar)} className="rounded-lg border border-red-200 px-3 py-2 text-xs font-bold text-red-700"><Trash2 size={13} className="ml-1 inline" /> إخفاء</button>
+                              <button type="button" onClick={() => setServiceEditor({ ...service, image_urls: service.image_urls ?? [], availability_status: service.availability_status || 'available' })} className="rounded-lg border border-stone-200 px-3 py-2 text-xs font-bold">تعديل</button>
+                              <button type="button" disabled={busy} onClick={() => void toggleServiceVisibility(service)} className="rounded-lg border border-stone-200 px-3 py-2 text-xs font-bold">{service.is_active ? 'إخفاء' : 'إظهار'}</button>
+                              <select aria-label="حالة توفر الخدمة" disabled={busy || !service.is_active} value={service.availability_status || 'available'} onChange={(e) => void setServiceAvailability(service, e.target.value as ServiceRow['availability_status'])} className="rounded-lg border border-stone-200 bg-white px-2 py-2 text-xs font-bold">
+                                <option value="available">متاح</option><option value="temporarily_unavailable">غير متاح مؤقتاً</option><option value="reserved">محجوز</option>
+                              </select>
+                              <button type="button" disabled={busy} onClick={() => void deleteService(service)} className="rounded-lg border border-red-200 px-3 py-2 text-xs font-bold text-red-700"><Trash2 size={13} className="ml-1 inline" /> مسح</button>
                             </div>}
                           </div>
                         ))}
@@ -2241,6 +2300,11 @@ export default function AdminPage() {
               <label className="text-sm">السعر بعد الخصم<input type="number" min="0" step="0.01" className={`${inputClass} mt-1`} value={serviceEditor.sale_price ?? ''} onChange={(e) => setServiceEditor({ ...serviceEditor, sale_price: e.target.value === '' ? null : Number(e.target.value) })} /></label>
               <label className="text-sm">المدة بالدقائق<input type="number" min="0" className={`${inputClass} mt-1`} value={serviceEditor.duration_minutes ?? ''} onChange={(e) => setServiceEditor({ ...serviceEditor, duration_minutes: e.target.value === '' ? null : Number(e.target.value) })} /></label>
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={serviceEditor.is_package} onChange={(e) => setServiceEditor({ ...serviceEditor, is_package: e.target.checked })} /> باقة</label>
+              <label className="text-sm font-bold">حالة الخدمة على الموقع
+                <select className={inputClass} value={serviceEditor.availability_status || 'available'} onChange={(e) => setServiceEditor({ ...serviceEditor, availability_status: e.target.value as ServiceRow['availability_status'] })}>
+                  <option value="available">متاح للحجز</option><option value="temporarily_unavailable">غير متاح مؤقتاً (يظهر للعميل بدون إمكانية الضغط)</option><option value="reserved">محجوز (يظهر للعميل بدون إمكانية الضغط)</option>
+                </select>
+              </label>
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={serviceEditor.is_active} onChange={(e) => setServiceEditor({ ...serviceEditor, is_active: e.target.checked })} /> الخدمة ظاهرة على الموقع</label>
               <label className="text-sm sm:col-span-2">إضافة صور للخدمة (يمكن اختيار أكثر من صورة)<input className="mt-2 block w-full text-sm" type="file" accept="image/*" multiple onChange={async (e) => { const files = Array.from(e.target.files ?? []); if (!files.length) return; setBusy(true); try { const urls: string[] = []; for (const file of files) urls.push(await uploadBrandImage(file, 'services')); setServiceEditor((current) => current ? { ...current, image_urls: [...(current.image_urls ?? []), ...urls] } : current); } catch (err) { setError(err instanceof Error ? err.message : 'تعذر رفع الصور.'); } finally { setBusy(false); e.target.value = ''; } }} /></label>
               {serviceEditor.image_urls?.length > 0 && <div className="flex flex-wrap gap-2 sm:col-span-2">{serviceEditor.image_urls.map((url, index) => <div key={url} className="relative"><img src={url} alt={`صورة ${index + 1}`} className="h-20 w-20 rounded-lg object-cover" /><button type="button" onClick={() => setServiceEditor({ ...serviceEditor, image_urls: serviceEditor.image_urls.filter((item) => item !== url) })} className="absolute -left-1 -top-1 rounded-full bg-red-600 p-1 text-white" aria-label="حذف الصورة"><X size={12} /></button></div>)}</div>}
