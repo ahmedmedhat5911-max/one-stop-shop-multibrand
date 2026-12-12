@@ -130,6 +130,7 @@ export default function AdminPage() {
     price_from: '',
     duration_minutes: '',
     is_package: false,
+    image_urls: [] as string[],
   });
 
   const [editForm, setEditForm] = useState({
@@ -151,6 +152,8 @@ export default function AdminPage() {
     footer_note: '',
     show_stats: true,
     show_categories: true,
+    hero_background: '#651b2b', hero_text_color: '#ffffff', page_background: '#f7f1e8', card_background: '#ffffff', footer_background: '#21151c',
+    section_title: 'الأقسام والخدمات', section_description: 'اختر القسم لاستعراض التفاصيل والخدمات المتاحة.',
   });
 
   const selectedBrand = useMemo(
@@ -434,6 +437,13 @@ export default function AdminPage() {
       footer_note: typeof selectedBrand?.page_content?.footer_note === 'string' ? selectedBrand.page_content.footer_note : '',
       show_stats: selectedBrand?.page_content?.show_stats !== false,
       show_categories: selectedBrand?.page_content?.show_categories !== false,
+      hero_background: typeof selectedBrand?.page_content?.hero_background === 'string' ? selectedBrand.page_content.hero_background : (selectedBrand?.theme?.primary ?? '#651b2b'),
+      hero_text_color: typeof selectedBrand?.page_content?.hero_text_color === 'string' ? selectedBrand.page_content.hero_text_color : '#ffffff',
+      page_background: typeof selectedBrand?.page_content?.page_background === 'string' ? selectedBrand.page_content.page_background : '#f7f1e8',
+      card_background: typeof selectedBrand?.page_content?.card_background === 'string' ? selectedBrand.page_content.card_background : '#ffffff',
+      footer_background: typeof selectedBrand?.page_content?.footer_background === 'string' ? selectedBrand.page_content.footer_background : '#21151c',
+      section_title: typeof selectedBrand?.page_content?.section_title === 'string' ? selectedBrand.page_content.section_title : 'الأقسام والخدمات',
+      section_description: typeof selectedBrand?.page_content?.section_description === 'string' ? selectedBrand.page_content.section_description : 'اختر القسم لاستعراض التفاصيل والخدمات المتاحة.',
     });
   }, [selectedBrand, isPlatformAdmin, brandAccess]);
 
@@ -610,6 +620,9 @@ export default function AdminPage() {
         footer_note: editForm.footer_note.trim(),
         show_stats: editForm.show_stats,
         show_categories: editForm.show_categories,
+        hero_background: editForm.hero_background, hero_text_color: editForm.hero_text_color,
+        page_background: editForm.page_background, card_background: editForm.card_background, footer_background: editForm.footer_background,
+        section_title: editForm.section_title.trim(), section_description: editForm.section_description.trim(),
       },
     };
 
