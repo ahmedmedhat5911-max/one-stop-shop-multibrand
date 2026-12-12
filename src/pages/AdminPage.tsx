@@ -2366,6 +2366,7 @@ export default function AdminPage() {
                   })
                 }
               />
+              <div className="rounded-xl border border-dashed border-stone-300 p-3"><label className="text-sm font-bold">صور الخدمة (اختياري - يمكن اختيار أكثر من صورة)<input type="file" accept="image/*" multiple className="mt-2 block w-full text-xs" disabled={busy} onChange={async (e) => { const files=Array.from(e.target.files ?? []); if(!files.length)return; setBusy(true); setError(""); try { const urls:string[]=[]; for(const file of files) urls.push(await uploadBrandImage(file,"services")); setServiceForm(current=>({...current,image_urls:[...current.image_urls,...urls]})); } catch(err){setError(err instanceof Error?err.message:"تعذر رفع الصور.");} finally{setBusy(false);e.target.value="";} }} /></label>{serviceForm.image_urls.length>0 && <div className="mt-3 flex flex-wrap gap-2">{serviceForm.image_urls.map((url,index)=><div key={url} className="relative"><img src={url} alt="" className="h-16 w-16 rounded-lg object-cover"/><button type="button" onClick={()=>setServiceForm(current=>({...current,image_urls:current.image_urls.filter((_,i)=>i!==index)}))} className="absolute -right-2 -top-2 rounded-full bg-red-600 px-1.5 text-white">×</button></div>)}</div>}</div>
 
               <div className="grid grid-cols-2 gap-3">
                 <input
