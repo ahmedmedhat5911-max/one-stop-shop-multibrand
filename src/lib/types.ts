@@ -39,6 +39,7 @@ export interface Service {
   price_from: number;
   duration_minutes: number | null;
   is_package: boolean;
+  image_urls?: string[];
   sort_order: number;
 }
 
