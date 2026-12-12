@@ -25,6 +25,7 @@ export default function CategoryPage({ category, onBack }: CategoryPageProps) {
   const name = categoryNameFor(category.slug, lang, category.name_ar);
   const tagline = categoryTaglineFor(category.slug, lang, category.tagline_ar);
   const images = categoryImages[category.slug];
+  const heroImage = category.image_url || images?.card || '';
 
   return (
     <div className="min-h-screen bg-cream">
@@ -42,7 +43,7 @@ export default function CategoryPage({ category, onBack }: CategoryPageProps) {
 
           <div className="flex flex-col items-start gap-8 sm:flex-row sm:items-center">
             <div className="relative h-40 w-40 shrink-0 overflow-hidden rounded-3xl shadow-2xl ring-1 ring-gold-400/40 sm:h-48 sm:w-48">
-              <SmartImage src={images?.card ?? ''} fallbackSrc={images?.extra?.[0]} alt={name} />
+              <SmartImage src={heroImage} fallbackSrc={images?.extra?.[0]} alt={name} />
             </div>
             <div>
               <div className="flex items-center gap-3">
