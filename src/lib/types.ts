@@ -40,6 +40,7 @@ export interface Service {
   duration_minutes: number | null;
   is_package: boolean;
   image_urls?: string[];
+  availability_status?: 'available' | 'temporarily_unavailable' | 'reserved';
   sort_order: number;
 }
 
