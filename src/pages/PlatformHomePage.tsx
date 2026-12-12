@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft, ArrowUpLeft, Building2, CheckCircle2, ChevronDown,
-  Compass, Layers3, Menu, Search, ShieldCheck, Sparkles, X, Zap, MessageCircle, Phone, HelpCircle, Building2
+  Compass, Layers3, Menu, Search, ShieldCheck, Sparkles, X, Zap, MessageCircle, Phone, HelpCircle
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import type { Brand } from '@/lib/types';
