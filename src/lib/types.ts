@@ -37,6 +37,8 @@ export interface Service {
   name_ar: string;
   description_ar: string;
   price_from: number;
+  price_before?: number | null;
+  sale_price?: number | null;
   duration_minutes: number | null;
   is_package: boolean;
   image_urls?: string[];
