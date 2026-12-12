@@ -85,6 +85,8 @@ export default function CategoryPage({ category, onBack }: CategoryPageProps) {
                     )}
                   </div>
                   <p className="mt-2 text-xs leading-6 text-burgundy-950/60">{s.description_ar}</p>
+                  {s.availability_status === 'reserved' && <span className="mt-2 inline-flex w-fit rounded-full bg-blue-100 px-3 py-1 text-xs font-bold text-blue-800">محجوز</span>}
+                  {s.availability_status === 'temporarily_unavailable' && <span className="mt-2 inline-flex w-fit rounded-full bg-orange-100 px-3 py-1 text-xs font-bold text-orange-800">غير متاح مؤقتاً</span>}
                   <div className="mt-3 flex items-center gap-4 text-[11px] font-medium text-burgundy-950/50">
                     <span className="font-bold text-burgundy-700">
                       {t.categoryPage.startFrom} {Number(s.price_from).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US')} {t.categories.currency}
@@ -98,11 +100,12 @@ export default function CategoryPage({ category, onBack }: CategoryPageProps) {
                   </div>
                 </div>
                 <button
+                  disabled={s.availability_status === 'reserved' || s.availability_status === 'temporarily_unavailable'}
                   onClick={() => setPhase({ kind: 'booking', service: s })}
-                  className="btn-gold shrink-0 !px-5 !py-2.5 !text-xs"
+                  className="btn-gold shrink-0 !px-5 !py-2.5 !text-xs disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <CalendarCheck className="h-4 w-4" />
-                  {t.categoryPage.bookNow}
+                  {s.availability_status === 'reserved' ? 'محجوز' : s.availability_status === 'temporarily_unavailable' ? 'غير متاح مؤقتاً' : t.categoryPage.bookNow}
                 </button>
               </article>
             ))}
