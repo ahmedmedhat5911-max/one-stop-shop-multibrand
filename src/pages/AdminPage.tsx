@@ -773,7 +773,7 @@ export default function AdminPage() {
       item_type: 'service',
       price_before: null,
       sale_price: null,
-      image_urls: [],
+      image_urls: serviceForm.image_urls,
       is_active: true,
       track_inventory: false,
       stock_quantity: 0,
@@ -812,6 +812,7 @@ export default function AdminPage() {
         price_from: '',
         duration_minutes: '',
         is_package: false,
+        image_urls: [],
       });
     } catch (err) {
       setError(
