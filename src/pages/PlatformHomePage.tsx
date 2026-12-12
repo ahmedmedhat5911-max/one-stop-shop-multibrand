@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft, ArrowUpLeft, Building2, CheckCircle2, ChevronDown,
-  Compass, Layers3, Menu, Search, ShieldCheck, Sparkles, X, Zap
+  Compass, Layers3, Menu, Search, ShieldCheck, Sparkles, X, Zap, MessageCircle, Phone, HelpCircle, Building2
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import type { Brand } from '@/lib/types';
@@ -15,6 +15,8 @@ export default function PlatformHomePage() {
   const [sortOrder, setSortOrder] = useState<'newest' | 'name'>('newest');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [showIntro, setShowIntro] = useState(true);
+  const contactPhone = '+201155227719';
+  const whatsappUrl = 'https://wa.me/201155227719?text=' + encodeURIComponent('مرحباً، أريد الاستفسار عن منصة ONE STOP SHOP وإضافة براندي.');
 
   useEffect(() => {
     try {
@@ -288,35 +290,55 @@ export default function PlatformHomePage() {
           </div>
         </section>
 
-        <section id="about" className="relative overflow-hidden bg-[#eee5d9] px-4 py-14 sm:px-7 sm:py-20 lg:px-12">
+        <section id="about" className="relative overflow-hidden bg-[#eee5d9] px-4 py-16 sm:px-7 sm:py-24 lg:px-12">
           <div className="pointer-events-none absolute -left-20 -top-24 h-72 w-72 rounded-full border border-[#b99a68]/20"/>
-          <div className="mx-auto grid max-w-[1320px] gap-8 md:grid-cols-[1fr_auto] md:items-center">
-            <div>
-              <div className="mb-3 flex items-center gap-2 text-[10px] font-black tracking-[.25em] text-[#9b7440]"><Zap size={14}/> A BETTER WAY TO DISCOVER</div>
-              <h2 className="max-w-2xl text-2xl font-black leading-relaxed sm:text-3xl">منصة واحدة. تجارب مختلفة. وكل براند بهويته.</h2>
-              <p className="mt-3 max-w-2xl text-sm leading-8 text-[#786a67]">بنقرب المسافة بينك وبين البراندات اللي تهمك، ونسهّل عليك الوصول لكل تجربة من مكان واحد.</p>
+          <div className="mx-auto max-w-[1320px]">
+            <div className="grid gap-10 md:grid-cols-[1.1fr_.9fr] md:items-center">
+              <div>
+                <div className="mb-3 flex items-center gap-2 text-[10px] font-black tracking-[.25em] text-[#9b7440]"><Zap size={14}/> ABOUT ONE STOP SHOP</div>
+                <h2 className="max-w-2xl text-3xl font-black leading-relaxed sm:text-4xl">من نحن؟</h2>
+                <p className="mt-5 max-w-2xl text-sm leading-8 text-[#655653] sm:text-base">ONE STOP SHOP منصة بتجمع براندات وأنشطة مختلفة في مكان واحد، وبتسهّل على العملاء اكتشاف الخدمات والتعرّف على تفاصيل كل براند والتواصل معاه. وفي نفس الوقت بتوفر لأصحاب البراندات مساحة رقمية منظمة لعرض هويتهم وخدماتهم والوصول لعملاء جدد.</p>
+                <p className="mt-3 max-w-2xl text-sm leading-8 text-[#786a67]">كل براند بيحتفظ باسمه وشكله وطريقته الخاصة، علشان العميل يقدر يتعرف عليه بشكل واضح ومستقل.</p>
+                <button onClick={scrollToBrands} className="mt-6 inline-flex min-h-[50px] items-center justify-center gap-3 rounded-2xl bg-[#2a1921] px-6 text-sm font-bold text-[#f0dba9] shadow-lg transition hover:bg-[#462735]">اكتشف البراندات <ArrowLeft size={17}/></button>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="rounded-3xl border border-[#dfd2c2] bg-white/75 p-6"><span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#f1e7d8] text-[#9b7440]"><Compass size={21}/></span><h3 className="mt-4 font-black">اكتشف بسهولة</h3><p className="mt-2 text-xs leading-6 text-[#786a67]">ابحث عن البراندات حسب الاسم أو المجال واستعرض الخيارات المتاحة.</p></div>
+                <div className="rounded-3xl border border-[#dfd2c2] bg-white/75 p-6"><span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#f1e7d8] text-[#9b7440]"><Layers3 size={21}/></span><h3 className="mt-4 font-black">هوية مستقلة</h3><p className="mt-2 text-xs leading-6 text-[#786a67]">صفحة خاصة لكل براند لعرض نبذته وأقسامه وخدماته.</p></div>
+                <div className="rounded-3xl border border-[#dfd2c2] bg-white/75 p-6"><span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#f1e7d8] text-[#9b7440]"><ShieldCheck size={21}/></span><h3 className="mt-4 font-black">إدارة منظمة</h3><p className="mt-2 text-xs leading-6 text-[#786a67]">أدوات لإدارة بيانات البراند والكتالوج وفق صلاحيات الحساب.</p></div>
+                <div className="rounded-3xl border border-[#dfd2c2] bg-white/75 p-6"><span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#f1e7d8] text-[#9b7440]"><MessageCircle size={21}/></span><h3 className="mt-4 font-black">تواصل مباشر</h3><p className="mt-2 text-xs leading-6 text-[#786a67]">الوصول لوسائل التواصل المتاحة لكل براند بسهولة.</p></div>
+              </div>
             </div>
-            <button onClick={scrollToBrands} className="inline-flex min-h-[50px] items-center justify-center gap-3 rounded-2xl bg-[#2a1921] px-6 text-sm font-bold text-[#f0dba9] shadow-lg transition hover:bg-[#462735]">تصفح البراندات <ArrowLeft size={17}/></button>
           </div>
         </section>
 
-        <section className="relative overflow-hidden bg-[#21151c] px-4 py-16 text-white sm:px-7 sm:py-20 lg:px-12">
-          <div className="pointer-events-none absolute -left-24 -top-24 h-80 w-80 rounded-full border border-[#d8bc7b]/15" />
-          <div className="pointer-events-none absolute -right-20 -bottom-28 h-96 w-96 rounded-full bg-[#8b4055]/15 blur-3xl" />
+        <section id="join" className="relative overflow-hidden bg-[#21151c] px-4 py-16 text-white sm:px-7 sm:py-20 lg:px-12">
+          <div className="pointer-events-none absolute -left-24 -top-24 h-80 w-80 rounded-full border border-[#d8bc7b]/15"/>
+          <div className="pointer-events-none absolute -right-20 -bottom-28 h-96 w-96 rounded-full bg-[#8b4055]/15 blur-3xl"/>
           <div className="relative mx-auto max-w-[1320px]">
-            <div className="mx-auto max-w-2xl text-center">
-              <span className="text-[10px] font-black tracking-[.3em] text-[#d8bc7b]">THE ONE STOP EXPERIENCE</span>
-              <h2 className="mt-4 text-3xl font-black leading-tight sm:text-4xl">اختيارك أسهل لما كل حاجة تبقى قدامك</h2>
-              <p className="mt-4 text-sm leading-8 text-[#d5c8c1] sm:text-base">مكان واحد يساعدك تكتشف البراندات، تتعرف على خدماتها، وتوصل للتواصل المناسب من غير لف كتير.</p>
+            <div className="mx-auto max-w-3xl text-center">
+              <span className="text-[10px] font-black tracking-[.3em] text-[#d8bc7b]">GROW WITH US</span>
+              <h2 className="mt-4 text-3xl font-black leading-tight sm:text-4xl">خلّي براندك جزء من عالم أكبر</h2>
+              <p className="mt-4 text-sm leading-8 text-[#d5c8c1] sm:text-base">لو عندك نشاط أو براند وعايز تعرض خدماتك بشكل احترافي، تواصل معانا وهنساعدك تبدأ خطوات الانضمام للمنصة.</p>
             </div>
             <div className="mt-10 grid gap-4 sm:grid-cols-3">
-              <div className="rounded-3xl border border-white/10 bg-white/[.045] p-6 text-center"><span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-[#d8bc7b]/30 bg-[#d8bc7b]/10 text-[#e7cc91]"><Compass size={22}/></span><h3 className="mt-4 font-black">اكتشاف منظم</h3><p className="mt-2 text-xs leading-6 text-[#c5b8b4]">ابحث حسب الاسم أو المجال، واستخدم التصنيفات للوصول بسرعة.</p></div>
-              <div className="rounded-3xl border border-white/10 bg-white/[.045] p-6 text-center"><span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-[#d8bc7b]/30 bg-[#d8bc7b]/10 text-[#e7cc91]"><Layers3 size={22}/></span><h3 className="mt-4 font-black">كل براند بهويته</h3><p className="mt-2 text-xs leading-6 text-[#c5b8b4]">صفحة مستقلة لكل براند تعرض تعريفه وأقسامه ووسائل التواصل.</p></div>
-              <div className="rounded-3xl border border-white/10 bg-white/[.045] p-6 text-center"><span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-[#d8bc7b]/30 bg-[#d8bc7b]/10 text-[#e7cc91]"><ShieldCheck size={22}/></span><h3 className="mt-4 font-black">إدارة مخصصة</h3><p className="mt-2 text-xs leading-6 text-[#c5b8b4]">مساحة للشركاء لإدارة بيانات البراند والخدمات حسب الصلاحيات.</p></div>
+              <div className="rounded-3xl border border-white/10 bg-white/[.045] p-6 text-center"><span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-[#d8bc7b]/30 bg-[#d8bc7b]/10 text-[#e7cc91]"><Building2 size={22}/></span><h3 className="mt-4 font-black">اعرض براندك</h3><p className="mt-2 text-xs leading-6 text-[#c5b8b4]">عرّف الناس بنشاطك وهويتك وخدماتك في صفحة مستقلة.</p></div>
+              <div className="rounded-3xl border border-white/10 bg-white/[.045] p-6 text-center"><span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-[#d8bc7b]/30 bg-[#d8bc7b]/10 text-[#e7cc91]"><Compass size={22}/></span><h3 className="mt-4 font-black">وسّع الوصول</h3><p className="mt-2 text-xs leading-6 text-[#c5b8b4]">خلّي العملاء يكتشفوا نشاطك من خلال منصة واحدة.</p></div>
+              <div className="rounded-3xl border border-white/10 bg-white/[.045] p-6 text-center"><span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-[#d8bc7b]/30 bg-[#d8bc7b]/10 text-[#e7cc91]"><ShieldCheck size={22}/></span><h3 className="mt-4 font-black">نظّم خدماتك</h3><p className="mt-2 text-xs leading-6 text-[#c5b8b4]">اعرض الأقسام والخدمات وحدث بياناتك من مساحة الإدارة.</p></div>
             </div>
             <div className="mt-10 flex flex-col items-center justify-between gap-5 rounded-[28px] border border-[#d8bc7b]/25 bg-gradient-to-l from-[#51303d]/80 to-[#2d1b25]/80 p-6 text-center sm:flex-row sm:p-8 sm:text-right">
-              <div><h3 className="text-xl font-black text-[#f0dba9]">عندك براند وعايز تنضم؟</h3><p className="mt-2 text-sm text-[#d5c8c1]">ابدأ من بوابة الشركاء وتعرّف على مساحة إدارة البراند.</p></div>
-              <a href="#/admin" className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-[#f0d99f] to-[#c49a55] px-6 text-sm font-black text-[#281820] transition hover:-translate-y-0.5">بوابة الشركاء والإدارة <ArrowLeft size={17}/></a>
+              <div><h3 className="text-xl font-black text-[#f0dba9]">أضف البراند الخاص بك</h3><p className="mt-2 text-sm leading-7 text-[#d5c8c1]">اضغط للتواصل مع فريق ONE STOP SHOP على واتساب، وابدأ طلب الانضمام.</p></div>
+              <a href={whatsappUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-[#f0d99f] to-[#c49a55] px-6 text-sm font-black text-[#281820] transition hover:-translate-y-0.5"><MessageCircle size={18}/> أضف البراند الخاص بك</a>
+            </div>
+          </div>
+        </section>
+
+        <section id="faq" className="bg-[#f7f2eb] px-4 py-14 sm:px-7 sm:py-20 lg:px-12">
+          <div className="mx-auto max-w-[900px]">
+            <div className="mb-8 text-center"><span className="text-[10px] font-black tracking-[.25em] text-[#9b7440]">HELP CENTER</span><h2 className="mt-3 text-3xl font-black">أسئلة بتهمك</h2></div>
+            <div className="space-y-3">
+              <details className="group rounded-2xl border border-[#e6ddd2] bg-white p-5"><summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-black"><span>إزاي أضيف البراند الخاص بيا؟</span><HelpCircle size={18} className="shrink-0 text-[#a17b47]"/></summary><p className="mt-3 text-sm leading-7 text-[#786a67]">تواصل معانا من زر «أضف البراند الخاص بك» على واتساب، وهنوضح لك البيانات والخطوات المطلوبة للانضمام.</p></details>
+              <details className="group rounded-2xl border border-[#e6ddd2] bg-white p-5"><summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-black"><span>هل لكل براند صفحة مستقلة؟</span><HelpCircle size={18} className="shrink-0 text-[#a17b47]"/></summary><p className="mt-3 text-sm leading-7 text-[#786a67]">نعم، كل براند له صفحة تعرض هويته وتعريفه والأقسام والخدمات المتاحة ووسائل التواصل المسجلة.</p></details>
+              <details className="group rounded-2xl border border-[#e6ddd2] bg-white p-5"><summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-black"><span>إزاي أتواصل مع براند معين؟</span><HelpCircle size={18} className="shrink-0 text-[#a17b47]"/></summary><p className="mt-3 text-sm leading-7 text-[#786a67]">افتح صفحة البراند واستخدم وسائل الاتصال أو الواتساب المتاحة فيها.</p></details>
             </div>
           </div>
         </section>
@@ -328,14 +350,17 @@ export default function PlatformHomePage() {
         <a href="#/admin" className="flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-bold text-[#e8d5a8]"><ShieldCheck size={15}/> الشركاء</a>
       </nav>
 
-      <footer className="bg-[#21151c] px-4 pb-24 pt-9 text-center text-white sm:pb-24 sm:pt-11 md:pb-11">
-        <div className="mx-auto flex max-w-[1320px] flex-col items-center">
-          <span className="flex h-11 w-11 items-center justify-center rounded-2xl border border-[#d8bc7b]/40 bg-[#d8bc7b]/10 text-[#e7cc91]"><Sparkles size={21}/></span>
-          <b className="mt-3 text-sm tracking-[.2em]">ONE STOP SHOP</b>
-          <p className="mt-2 text-xs text-[#bcaeaa]">منصة واحدة، براندات متعددة، وتجربة أسهل.</p>
-          <div className="mt-6 h-px w-full max-w-xs bg-gradient-to-l from-transparent via-white/15 to-transparent"/>
-          <p className="mt-5 text-[10px] text-[#8f8181]">© {new Date().getFullYear()} ONE STOP SHOP. جميع الحقوق محفوظة.</p>
+      <footer id="contact" className="bg-[#21151c] px-4 pb-24 pt-12 text-white sm:px-7 sm:pb-24 sm:pt-14 md:pb-12 lg:px-12">
+        <div className="mx-auto grid max-w-[1320px] gap-10 sm:grid-cols-2 lg:grid-cols-[1.3fr_.8fr_.8fr_1fr]">
+          <div>
+            <div className="flex items-center gap-3"><span className="flex h-11 w-11 items-center justify-center rounded-2xl border border-[#d8bc7b]/40 bg-[#d8bc7b]/10 text-[#e7cc91]"><Sparkles size={21}/></span><div><b className="block text-sm tracking-[.16em]">ONE STOP SHOP</b><span className="mt-1 block text-[10px] text-[#bcaeaa]">كل اختياراتك في مكان واحد</span></div></div>
+            <p className="mt-5 max-w-sm text-xs leading-7 text-[#bcaeaa]">منصة تجمع براندات متنوعة، وتسهّل على العملاء اكتشافها، وتمنح أصحاب الأنشطة مساحة لعرض هويتهم وخدماتهم.</p>
+          </div>
+          <div><h3 className="text-sm font-black text-[#f0dba9]">استكشف المنصة</h3><div className="mt-4 flex flex-col gap-3 text-xs text-[#c8bbb5]"><a className="transition hover:text-[#f0dba9]" href="#home">الرئيسية</a><a className="transition hover:text-[#f0dba9]" href="#brands">اكتشف البراندات</a><a className="transition hover:text-[#f0dba9]" href="#about">من نحن</a><a className="transition hover:text-[#f0dba9]" href="#faq">الأسئلة الشائعة</a></div></div>
+          <div><h3 className="text-sm font-black text-[#f0dba9]">للشركاء</h3><div className="mt-4 flex flex-col gap-3 text-xs text-[#c8bbb5]"><a className="transition hover:text-[#f0dba9]" href="#join">أضف البراند الخاص بك</a><a className="transition hover:text-[#f0dba9]" href="#/admin">بوابة الشركاء والإدارة</a><a className="transition hover:text-[#f0dba9]" href={whatsappUrl} target="_blank" rel="noreferrer">استفسر عن الانضمام</a></div></div>
+          <div><h3 className="text-sm font-black text-[#f0dba9]">تواصل معنا</h3><p className="mt-4 text-xs leading-6 text-[#bcaeaa]">يسعدنا استقبال استفساراتك وطلبات انضمام البراندات.</p><a href={`tel:${contactPhone}`} className="mt-4 flex items-center gap-2 text-sm font-bold text-white transition hover:text-[#f0dba9]" dir="ltr"><Phone size={16} className="text-[#d8bc7b]"/> 01155227719</a><a href={whatsappUrl} target="_blank" rel="noreferrer" className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#d8bc7b] px-4 text-xs font-black text-[#281820] transition hover:bg-[#f0d99f]"><MessageCircle size={16}/> تواصل عبر واتساب</a></div>
         </div>
+        <div className="mx-auto mt-10 flex max-w-[1320px] flex-col items-center justify-between gap-3 border-t border-white/10 pt-6 text-center sm:flex-row"><p className="text-[10px] text-[#8f8181]">© {new Date().getFullYear()} ONE STOP SHOP. جميع الحقوق محفوظة.</p><p className="text-[10px] text-[#8f8181]">منصة واحدة، براندات متعددة، وتجربة أسهل.</p></div>
       </footer>
     </div>
   );
