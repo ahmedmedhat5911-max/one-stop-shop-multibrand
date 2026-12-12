@@ -12,6 +12,7 @@ export interface Brand {
   website: string | null;
   social_links: Record<string, string>;
   theme: Record<string, string>;
+  page_content?: Record<string, unknown>;
   status: 'draft' | 'active' | 'suspended';
   created_at: string;
 }
