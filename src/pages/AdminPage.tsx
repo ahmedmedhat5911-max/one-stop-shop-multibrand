@@ -22,6 +22,8 @@ type CategoryRow = {
   tagline_ar: string;
   description_ar: string;
   image_url: string | null;
+  icon: string;
+  gradient: string;
   sort_order: number;
   is_active: boolean;
 };
@@ -379,7 +381,7 @@ export default function AdminPage() {
       supabase
         .from('categories')
         .select(
-          'id,brand_id,slug,name_ar,tagline_ar,description_ar,image_url,sort_order,is_active'
+          'id,brand_id,slug,name_ar,tagline_ar,description_ar,image_url,icon,gradient,sort_order,is_active'
         )
         .eq('brand_id', brandId)
         .order('sort_order'),
@@ -848,6 +850,8 @@ export default function AdminPage() {
       tagline_ar: categoryEditor.tagline_ar.trim(),
       description_ar: categoryEditor.description_ar.trim(),
       image_url: categoryEditor.image_url || null,
+      icon: categoryEditor.icon || 'sparkles',
+      gradient: categoryEditor.gradient || 'from-[#7a1f2b] to-[#2b070d]',
       sort_order: Number(categoryEditor.sort_order) || 0,
       is_active: categoryEditor.is_active,
     };
@@ -2191,9 +2195,31 @@ export default function AdminPage() {
               <input className={inputClass} placeholder="اسم القسم" value={categoryEditor.name_ar} onChange={(e) => setCategoryEditor({ ...categoryEditor, name_ar: e.target.value })} />
               <input className={inputClass} dir="ltr" placeholder="الرابط المختصر" value={categoryEditor.slug} onChange={(e) => setCategoryEditor({ ...categoryEditor, slug: e.target.value })} />
               <input className={inputClass} placeholder="عبارة تعريفية" value={categoryEditor.tagline_ar} onChange={(e) => setCategoryEditor({ ...categoryEditor, tagline_ar: e.target.value })} />
-              <textarea className={`${inputClass} min-h-24`} placeholder="وصف القسم" value={categoryEditor.description_ar} onChange={(e) => setCategoryEditor({ ...categoryEditor, description_ar: e.target.value })} />
-              <label className="text-sm font-bold">صورة القسم<input className="mt-2 block w-full text-sm" type="file" accept="image/*" onChange={async (e) => { const file = e.target.files?.[0]; if (!file) return; setBusy(true); try { const url = await uploadBrandImage(file, 'categories'); setCategoryEditor((current) => current ? { ...current, image_url: url } : current); } catch (err) { setError(err instanceof Error ? err.message : 'تعذر رفع الصورة.'); } finally { setBusy(false); } }} /></label>
-              {categoryEditor.image_url && <img src={categoryEditor.image_url} alt="معاينة القسم" className="h-32 w-full rounded-xl object-cover" />}
+              <textarea className={`${inputClass} min-h-24`} placeholder="وصف القسم الذي يظهر أسفل العنوان" value={categoryEditor.description_ar} onChange={(e) => setCategoryEditor({ ...categoryEditor, description_ar: e.target.value })} />
+              <div className="rounded-2xl border border-[#e7ded3] bg-[#faf7f1] p-4">
+                <h3 className="mb-3 font-black text-[#5b1727]">التحكم في واجهة القسم النبيتي</h3>
+                <label className="block text-sm font-bold">صورة واجهة القسم
+                  <input className="mt-2 block w-full text-sm" type="file" accept="image/*" onChange={async (e) => { const file = e.target.files?.[0]; if (!file) return; setBusy(true); try { const url = await uploadBrandImage(file, 'categories'); setCategoryEditor((current) => current ? { ...current, image_url: url } : current); } catch (err) { setError(err instanceof Error ? err.message : 'تعذر رفع الصورة.'); } finally { setBusy(false); } }} />
+                </label>
+                {categoryEditor.image_url && <div className="mt-3 flex items-center gap-3"><img src={categoryEditor.image_url} alt="معاينة واجهة القسم" className="h-24 w-24 rounded-xl object-cover" /><button type="button" className="text-xs font-bold text-red-700" onClick={() => setCategoryEditor({ ...categoryEditor, image_url: null })}>إزالة الصورة</button></div>}
+                <label className="mt-4 block text-sm font-bold">الأيقونة
+                  <select className={`${inputClass} mt-2`} value={categoryEditor.icon || 'sparkles'} onChange={(e) => setCategoryEditor({ ...categoryEditor, icon: e.target.value })}>
+                    {['sparkles','scissors','store','heart','camera','car','crown','flower-2','bath','gem','package','star'].map((icon) => <option key={icon} value={icon}>{icon}</option>)}
+                  </select>
+                </label>
+                <label className="mt-4 block text-sm font-bold">لون وخلفية واجهة القسم
+                  <select className={`${inputClass} mt-2`} value={categoryEditor.gradient || 'from-[#7a1f2b] to-[#2b070d]'} onChange={(e) => setCategoryEditor({ ...categoryEditor, gradient: e.target.value })}>
+                    <option value="from-[#7a1f2b] to-[#2b070d]">نبيتي ملكي</option>
+                    <option value="from-[#4b1020] to-[#16070d]">نبيتي داكن</option>
+                    <option value="from-[#8b2638] to-[#3b0b16]">نبيتي فاتح</option>
+                    <option value="from-[#252126] to-[#090809]">أسود فخم</option>
+                    <option value="from-[#6b4a22] to-[#24170c]">ذهبي وبرونزي</option>
+                    <option value="from-[#263b36] to-[#0d1916]">أخضر ملكي</option>
+                    <option value="from-[#25344b] to-[#0b1424]">أزرق ليلي</option>
+                  </select>
+                </label>
+                <p className="mt-2 text-xs leading-6 text-[#786b67]">الصورة والاسم والعبارة والوصف والأيقونة والخلفية يتم حفظها لهذا القسم فقط.</p>
+              </div>
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={categoryEditor.is_active} onChange={(e) => setCategoryEditor({ ...categoryEditor, is_active: e.target.checked })} /> القسم ظاهر على الموقع</label>
               <label className="text-sm">ترتيب القسم<input type="number" className={`${inputClass} mt-1`} value={categoryEditor.sort_order} onChange={(e) => setCategoryEditor({ ...categoryEditor, sort_order: Number(e.target.value) })} /></label>
             </div>
